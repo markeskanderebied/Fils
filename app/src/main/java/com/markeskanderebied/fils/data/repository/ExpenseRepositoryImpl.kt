@@ -1,0 +1,25 @@
+package com.markeskanderebied.fils.data.repository
+
+import com.markeskanderebied.fils.data.local.ExpenseDao
+import com.markeskanderebied.fils.data.local.toDomain
+import com.markeskanderebied.fils.data.local.toEntity
+import com.markeskanderebied.fils.domain.model.Expense
+import com.markeskanderebied.fils.domain.repository.ExpenseRepository
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class ExpenseRepositoryImpl @Inject constructor(
+    private val dao: ExpenseDao
+) : ExpenseRepository {
+
+    override fun observeExpenses(): Flow<List<Expense>> =
+        dao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeTotal(startMillis: Long, endMillisExclusive: Long): Flow<Long> =
+        dao.observeTotalBetween(startMillis, endMillisExclusive)
+
+    override suspend fun add(expense: Expense): Long = dao.insert(expense.toEntity())
+
+    override suspend fun delete(id: Long) = dao.deleteById(id)
+}

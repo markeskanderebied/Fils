@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fils</string>
+    <string name="widget_label">Fils month total</string>
+    <string name="widget_description">What you have spent this month</string>
+</resources>
