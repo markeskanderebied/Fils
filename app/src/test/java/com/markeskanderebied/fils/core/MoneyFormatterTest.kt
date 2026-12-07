@@ -40,4 +40,20 @@ class MoneyFormatterTest {
     fun `returns null for an empty string`() {
         assertNull(MoneyFormatter.parseToMinor("   "))
     }
+
+    @Test
+    fun `renders minor units as a plain editable amount`() {
+        assertEquals("45.00", MoneyFormatter.toEditableString(4_500L))
+    }
+
+    @Test
+    fun `pads a single piastre when rendering for editing`() {
+        assertEquals("0.05", MoneyFormatter.toEditableString(5L))
+    }
+
+    @Test
+    fun `an editable amount parses back to the same minor units`() {
+        val amount = 12_345L
+        assertEquals(amount, MoneyFormatter.parseToMinor(MoneyFormatter.toEditableString(amount)))
+    }
 }

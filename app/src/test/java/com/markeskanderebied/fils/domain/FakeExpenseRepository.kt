@@ -24,6 +24,12 @@ class FakeExpenseRepository : ExpenseRepository {
         return nextId
     }
 
+    override suspend fun update(expense: Expense) {
+        expenses.value = expenses.value.map { existing ->
+            if (existing.id == expense.id) expense else existing
+        }
+    }
+
     override suspend fun delete(id: Long) {
         expenses.value = expenses.value.filterNot { it.id == id }
     }

@@ -31,6 +31,17 @@ object MoneyFormatter {
         }
     }
 
+    /**
+     * The same amount without grouping or currency, ready to sit in an editable text
+     * field: 4_500 -> "45.00". Keeps editing lossless, because [parseToMinor] turns it
+     * straight back into the value that was stored.
+     */
+    fun toEditableString(amountMinor: Long): String {
+        val sign = if (amountMinor < 0) "-" else ""
+        val absolute = abs(amountMinor)
+        return "$sign${absolute / 100}.${(absolute % 100).toString().padStart(2, '0')}"
+    }
+
     /** Parses "12.50", "12,50" or "1250" into minor units. Returns null on anything else. */
     fun parseToMinor(input: String): Long? {
         val cleaned = input.trim().replace(",", "")

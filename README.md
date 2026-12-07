@@ -44,9 +44,8 @@ Requires JDK 17 and the Android SDK with compileSdk 35.
 
 ## Roadmap
 
-- [x] Room-backed expense list with add and delete
+- [x] Room-backed expense list with add, edit and delete
 - [x] Month total and home-screen widget
-- [ ] Edit an existing expense
 - [ ] Category breakdown for the current month
 - [ ] Monthly budget with a progress bar
 - [ ] CSV export

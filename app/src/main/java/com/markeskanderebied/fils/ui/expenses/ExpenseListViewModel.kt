@@ -9,6 +9,7 @@ import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
+import com.markeskanderebied.fils.domain.usecase.UpdateExpenseUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,7 @@ class ExpenseListViewModel @Inject constructor(
     observeExpenses: ObserveExpensesUseCase,
     observeMonthlyTotal: ObserveMonthlyTotalUseCase,
     private val addExpenseUseCase: AddExpenseUseCase,
+    private val updateExpenseUseCase: UpdateExpenseUseCase,
     private val deleteExpenseUseCase: DeleteExpenseUseCase
 ) : ViewModel() {
 
@@ -52,13 +54,11 @@ class ExpenseListViewModel @Inject constructor(
         initialValue = ExpenseListUiState()
     )
 
-    fun add(draft: ExpenseDraft) {
-        viewModelScope.launch {
-            addExpenseUseCase(draft).onFailure { failure ->
-                errorFlow.value = failure.message ?: "Could not save that expense"
-            }
-        }
-    }
+    fun add(draft: ExpenseDraft) =
+        submit("Could not save that expense") { addExpenseUseCase(draft) }
+
+    fun update(expense: Expense, draft: ExpenseDraft) =
+        submit("Could not update that expense") { updateExpenseUseCase(expense.id, draft) }
 
     fun delete(expense: Expense) {
         viewModelScope.launch { deleteExpenseUseCase(expense.id) }
@@ -66,5 +66,14 @@ class ExpenseListViewModel @Inject constructor(
 
     fun dismissError() {
         errorFlow.value = null
+    }
+
+    /** Runs a write in the view model scope and surfaces any rejection to the screen. */
+    private fun submit(fallbackMessage: String, write: suspend () -> Result<*>) {
+        viewModelScope.launch {
+            write().onFailure { failure ->
+                errorFlow.value = failure.message ?: fallbackMessage
+            }
+        }
     }
 }

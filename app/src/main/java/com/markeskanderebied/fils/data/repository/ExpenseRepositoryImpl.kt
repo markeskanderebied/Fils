@@ -21,5 +21,7 @@ class ExpenseRepositoryImpl @Inject constructor(
 
     override suspend fun add(expense: Expense): Long = dao.insert(expense.toEntity())
 
+    override suspend fun update(expense: Expense) = dao.update(expense.toEntity())
+
     override suspend fun delete(id: Long) = dao.deleteById(id)
 }

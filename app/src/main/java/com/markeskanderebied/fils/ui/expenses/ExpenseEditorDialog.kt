@@ -23,22 +23,31 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.Category
+import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 
+/**
+ * One dialog for both paths. Pass [initial] to edit a saved expense; leave it null to
+ * add a new one. An edit starts from the stored values and keeps the original date,
+ * while a new expense is stamped with the current time.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddExpenseDialog(
+fun ExpenseEditorDialog(
+    initial: Expense? = null,
     onDismiss: () -> Unit,
     onSave: (ExpenseDraft) -> Unit
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf(Category.FOOD) }
+    var title by rememberSaveable { mutableStateOf(initial?.title.orEmpty()) }
+    var amount by rememberSaveable {
+        mutableStateOf(initial?.let { MoneyFormatter.toEditableString(it.amountMinor) }.orEmpty())
+    }
+    var category by rememberSaveable { mutableStateOf(initial?.category ?: Category.FOOD) }
     var validation by rememberSaveable { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New expense") },
+        title = { Text(if (initial == null) "New expense" else "Edit expense") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -83,7 +92,7 @@ fun AddExpenseDialog(
                                 title = title,
                                 amountMinor = minor,
                                 category = category,
-                                dateMillis = System.currentTimeMillis()
+                                dateMillis = initial?.dateMillis ?: System.currentTimeMillis()
                             )
                         )
                     }

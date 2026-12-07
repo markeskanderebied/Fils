@@ -26,13 +26,17 @@ class AddExpenseUseCase @Inject constructor(
     private val repository: ExpenseRepository
 ) {
     suspend operator fun invoke(draft: ExpenseDraft): Result<Long> {
-        if (draft.title.isBlank()) {
-            return Result.failure(IllegalArgumentException("Give the expense a name"))
-        }
-        if (draft.amountMinor <= 0L) {
-            return Result.failure(IllegalArgumentException("Amount has to be more than zero"))
-        }
+        rejectDraft(draft)?.let { return Result.failure(it) }
         return runCatching { repository.add(draft.toExpense()) }
+    }
+}
+
+class UpdateExpenseUseCase @Inject constructor(
+    private val repository: ExpenseRepository
+) {
+    suspend operator fun invoke(expenseId: Long, draft: ExpenseDraft): Result<Unit> {
+        rejectDraft(draft)?.let { return Result.failure(it) }
+        return runCatching { repository.update(draft.toExpense().copy(id = expenseId)) }
     }
 }
 
@@ -40,4 +44,15 @@ class DeleteExpenseUseCase @Inject constructor(
     private val repository: ExpenseRepository
 ) {
     suspend operator fun invoke(id: Long) = repository.delete(id)
+}
+
+/**
+ * The rules a draft has to pass before it is written, shared by add and edit so the
+ * two paths can never disagree about what a usable expense looks like.
+ * Returns null when the draft is fine.
+ */
+private fun rejectDraft(draft: ExpenseDraft): IllegalArgumentException? = when {
+    draft.title.isBlank() -> IllegalArgumentException("Give the expense a name")
+    draft.amountMinor <= 0L -> IllegalArgumentException("Amount has to be more than zero")
+    else -> null
 }

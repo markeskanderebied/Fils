@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.ui.expenses
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.Expense
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +44,8 @@ import com.markeskanderebied.fils.domain.model.Expense
 fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editing = state.expenses.firstOrNull { it.id == editingId }
 
     Scaffold(
         topBar = {
@@ -87,7 +91,11 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     contentPadding = PaddingValues(bottom = 96.dp)
                 ) {
                     items(items = state.expenses, key = { it.id }) { expense ->
-                        ExpenseRow(expense = expense, onDelete = { viewModel.delete(expense) })
+                        ExpenseRow(
+                            expense = expense,
+                            onEdit = { editingId = expense.id },
+                            onDelete = { viewModel.delete(expense) }
+                        )
                     }
                 }
             }
@@ -95,11 +103,22 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
     }
 
     if (showAddDialog) {
-        AddExpenseDialog(
+        ExpenseEditorDialog(
             onDismiss = { showAddDialog = false },
             onSave = { draft ->
                 viewModel.add(draft)
                 showAddDialog = false
+            }
+        )
+    }
+
+    if (editing != null) {
+        ExpenseEditorDialog(
+            initial = editing,
+            onDismiss = { editingId = null },
+            onSave = { draft ->
+                viewModel.update(editing, draft)
+                editingId = null
             }
         )
     }
@@ -142,8 +161,12 @@ private fun MonthSummaryCard(totalFormatted: String, expenseCount: Int) {
 }
 
 @Composable
-private fun ExpenseRow(expense: Expense, onDelete: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEdit)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,12 +176,12 @@ private fun ExpenseRow(expense: Expense, onDelete: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = expense.title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = expense.category.label,
+                    text = "${expense.category.label} - tap to edit",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
             Text(
-                text = com.markeskanderebied.fils.core.MoneyFormatter.format(expense.amountMinor),
+                text = MoneyFormatter.format(expense.amountMinor),
                 style = MaterialTheme.typography.titleMedium
             )
             TextButton(onClick = onDelete) { Text("Delete") }
