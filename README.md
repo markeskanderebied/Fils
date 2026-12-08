@@ -1,8 +1,31 @@
 # Fils
 
+[![Android CI](https://github.com/markeskanderebied/Fils/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/markeskanderebied/Fils/actions/workflows/android.yml)
+
 An offline-first expense tracker for Android. Everything lives on the device: no account, no network calls, no analytics. Add an expense and the month total updates everywhere, including the home-screen widget.
 
 Built as a portfolio project, one real change at a time, with every push built and tested in CI.
+
+## What it does
+
+- Add an expense with a name, an amount in EGP and a category.
+- Tap any row to edit it. The dialog opens prefilled, keeps the original date, and saves over the same row.
+- Delete an expense from its row.
+- The current month's total and expense count sit at the top of the list and follow every change.
+- The "Fils month total" widget shows the same total on the home screen.
+
+## Try it
+
+The first launch seeds five sample expenses for the current month, so the list, the total and the widget have something to show instead of an empty screen. They are ordinary rows: edit or delete them. Seeding runs once, when the database file is created.
+
+```bash
+git clone https://github.com/markeskanderebied/Fils.git
+cd Fils
+./gradlew assembleDebug       # debug APK in app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest   # JVM unit tests
+```
+
+Requires JDK 17 and the Android SDK with compileSdk 35. To run it on a device or emulator, open the folder in Android Studio and press Run.
 
 ## Stack
 
@@ -20,7 +43,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 ```
 app/src/main/java/com/markeskanderebied/fils/
   core/         money formatting and parsing
-  data/         Room entities, DAO, database, repository implementation
+  data/         Room entities, DAO, database, demo data, repository implementation
   di/           Hilt modules
   domain/       models, repository interface, use cases
   ui/           Compose screens, view model, theme
@@ -29,23 +52,35 @@ app/src/main/java/com/markeskanderebied/fils/
 
 The dependency rule points inwards: `domain` knows nothing about Room, Compose or Android. That is what makes the use cases and the view model testable on the JVM without a device.
 
-## Money is stored in minor units
+## Design notes
 
-Amounts are `Long` piastres, never `Double`. Formatting and parsing live in `MoneyFormatter` so a running total never picks up a rounding error.
+**Money is stored in minor units.** Amounts are `Long` piastres, never `Double`, so a running total never picks up a rounding error. `MoneyFormatter` owns formatting, parsing, and the plain text an edit dialog needs.
 
-## Build
+**One set of rules for a draft.** `AddExpenseUseCase` and `UpdateExpenseUseCase` share the same validation, so the two paths can never disagree about what a usable expense looks like.
 
-```bash
-./gradlew assembleDebug      # debug APK
-./gradlew testDebugUnitTest  # unit tests
-```
+**One dialog for add and edit.** `ExpenseEditorDialog` takes an optional initial expense. Pass null to add, pass a row to edit; an edit keeps the stored date, a new expense is stamped with the current time.
 
-Requires JDK 17 and the Android SDK with compileSdk 35.
+**Writes go through the view model.** `ExpenseListViewModel` runs every write and turns a rejection into the message the screen shows, so the UI never decides what is valid.
+
+## Tests
+
+`./gradlew testDebugUnitTest` runs, on the JVM:
+
+- `MoneyFormatterTest` - formatting, parsing, and the editable round trip
+- `MonthBoundsTest` - the half-open month window, including February
+- `AddExpenseUseCaseTest` / `UpdateExpenseUseCaseTest` - validation, trimming, and that an edit leaves other rows untouched
+- `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, and a rejected draft surfaces an error
+- `DemoExpensesTest` - seeded rows are valid, inside the month, and never in the future
+
+## CI
+
+`.github/workflows/android.yml` runs `assembleDebug` and `testDebugUnitTest` on every push to `main` and on pull requests. The badge at the top is that workflow.
 
 ## Roadmap
 
 - [x] Room-backed expense list with add, edit and delete
 - [x] Month total and home-screen widget
+- [x] Demo data on first launch
 - [ ] Category breakdown for the current month
 - [ ] Monthly budget with a progress bar
 - [ ] CSV export
