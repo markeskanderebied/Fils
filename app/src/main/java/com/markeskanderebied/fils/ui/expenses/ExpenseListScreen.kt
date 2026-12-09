@@ -1,6 +1,7 @@
 package com.markeskanderebied.fils.ui.expenses
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.markeskanderebied.fils.core.MoneyFormatter
+import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,10 +75,16 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                 .padding(horizontal = 16.dp)
         ) {
             MonthSummaryCard(
-                totalFormatted = state.monthTotalFormatted,
-                expenseCount = state.expenses.size
+                label = state.summaryLabel,
+                totalFormatted = state.summaryTotalFormatted,
+                expenseCount = state.summaryExpenseCount
             )
             Spacer(modifier = Modifier.height(12.dp))
+            CategoryFilterRow(
+                selected = state.selectedCategory,
+                onSelect = viewModel::selectCategory
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             when {
                 state.isLoading -> Box(
                     modifier = Modifier.fillMaxSize(),
@@ -83,7 +93,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     CircularProgressIndicator()
                 }
 
-                state.expenses.isEmpty() -> EmptyState()
+                state.expenses.isEmpty() -> EmptyState(category = state.selectedCategory)
 
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -136,7 +146,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun MonthSummaryCard(totalFormatted: String, expenseCount: Int) {
+private fun MonthSummaryCard(label: String, totalFormatted: String, expenseCount: Int) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -145,7 +155,7 @@ private fun MonthSummaryCard(totalFormatted: String, expenseCount: Int) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "Spent this month",
+                text = label,
                 style = MaterialTheme.typography.labelLarge
             )
             Text(
@@ -155,6 +165,30 @@ private fun MonthSummaryCard(totalFormatted: String, expenseCount: Int) {
             Text(
                 text = if (expenseCount == 1) "1 expense" else "$expenseCount expenses",
                 style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryFilterRow(selected: Category?, onSelect: (Category?) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { Text("All") }
+        )
+        Category.entries.forEach { category ->
+            FilterChip(
+                selected = selected == category,
+                onClick = { onSelect(category) },
+                label = { Text(category.label) }
             )
         }
     }
@@ -190,16 +224,22 @@ private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Uni
 }
 
 @Composable
-private fun EmptyState() {
+private fun EmptyState(category: Category?) {
+    val title = if (category == null) "Nothing logged this month yet" else "No ${category.label} expenses"
+    val hint = if (category == null) {
+        "Tap Add expense and the month total starts here."
+    } else {
+        "Tap All to see the rest of the month."
+    }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Nothing logged yet",
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Tap Add expense and the month total starts here.",
+                text = hint,
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp)

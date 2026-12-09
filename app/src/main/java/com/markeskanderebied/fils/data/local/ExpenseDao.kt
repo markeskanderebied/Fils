@@ -9,8 +9,13 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ExpenseDao {
 
-    @Query("SELECT * FROM expenses ORDER BY dateMillis DESC, id DESC")
-    fun observeAll(): Flow<List<ExpenseEntity>>
+    /** The rows inside one half-open window, newest first. The screen asks for a month. */
+    @Query(
+        "SELECT * FROM expenses " +
+            "WHERE dateMillis >= :startMillis AND dateMillis < :endMillisExclusive " +
+            "ORDER BY dateMillis DESC, id DESC"
+    )
+    fun observeBetween(startMillis: Long, endMillisExclusive: Long): Flow<List<ExpenseEntity>>
 
     @Query(
         "SELECT COALESCE(SUM(amountMinor), 0) FROM expenses " +

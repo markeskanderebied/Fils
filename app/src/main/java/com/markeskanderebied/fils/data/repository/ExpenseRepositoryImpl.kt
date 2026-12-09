@@ -13,8 +13,9 @@ class ExpenseRepositoryImpl @Inject constructor(
     private val dao: ExpenseDao
 ) : ExpenseRepository {
 
-    override fun observeExpenses(): Flow<List<Expense>> =
-        dao.observeAll().map { rows -> rows.map { it.toDomain() } }
+    override fun observeExpenses(startMillis: Long, endMillisExclusive: Long): Flow<List<Expense>> =
+        dao.observeBetween(startMillis, endMillisExclusive)
+            .map { rows -> rows.map { it.toDomain() } }
 
     override fun observeTotal(startMillis: Long, endMillisExclusive: Long): Flow<Long> =
         dao.observeTotalBetween(startMillis, endMillisExclusive)

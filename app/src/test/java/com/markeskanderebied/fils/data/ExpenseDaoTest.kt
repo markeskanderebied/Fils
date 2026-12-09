@@ -1,0 +1,110 @@
+package com.markeskanderebied.fils.data
+
+import android.app.Application
+import androidx.room.Room
+import com.markeskanderebied.fils.data.local.ExpenseEntity
+import com.markeskanderebied.fils.data.local.FilsDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/**
+ * The DAO against a real SQLite database, in memory so it starts empty and the demo
+ * seed never gets in the way.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class ExpenseDaoTest {
+
+    private lateinit var database: FilsDatabase
+
+    @Before
+    fun openEmptyDatabase() {
+        database = Room.inMemoryDatabaseBuilder(
+            RuntimeEnvironment.getApplication(),
+            FilsDatabase::class.java
+        ).build()
+    }
+
+    @After
+    fun closeDatabase() {
+        database.close()
+    }
+
+    private suspend fun insert(title: String, amountMinor: Long, dateMillis: Long): Long =
+        database.expenseDao().insert(
+            ExpenseEntity(
+                title = title,
+                amountMinor = amountMinor,
+                category = "FOOD",
+                dateMillis = dateMillis,
+                note = ""
+            )
+        )
+
+    @Test
+    fun `observeBetween returns only the rows inside the window`() = runTest {
+        val dao = database.expenseDao()
+        insert("Before", 900L, 500_000L)
+        insert("Inside", 1_500L, 1_500_000L)
+        insert("After", 700L, 2_500_000L)
+
+        val rows = dao.observeBetween(1_000_000L, 2_000_000L).first()
+
+        assertEquals(1, rows.size)
+        assertEquals("Inside", rows.single().title)
+    }
+
+    @Test
+    fun `observeBetween returns the newest row first`() = runTest {
+        val dao = database.expenseDao()
+        insert("Older", 100L, 1_100_000L)
+        insert("Newer", 200L, 1_900_000L)
+
+        val rows = dao.observeBetween(1_000_000L, 2_000_000L).first()
+
+        assertEquals(listOf("Newer", "Older"), rows.map { it.title })
+    }
+
+    @Test
+    fun `observeTotalBetween sums only the window`() = runTest {
+        val dao = database.expenseDao()
+        insert("Inside", 1_500L, 1_500_000L)
+        insert("Before", 900L, 500_000L)
+
+        assertEquals(1_500L, dao.observeTotalBetween(1_000_000L, 2_000_000L).first())
+    }
+
+    @Test
+    fun `update rewrites the stored row`() = runTest {
+        val dao = database.expenseDao()
+        val id = insert("Coffee", 4_500L, 1_500_000L)
+        val stored = dao.observeBetween(0L, Long.MAX_VALUE).first().single()
+
+        dao.update(stored.copy(id = id, title = "Coffee and cake", amountMinor = 6_000L))
+
+        val updated = dao.observeBetween(0L, Long.MAX_VALUE).first().single()
+        assertEquals(id, updated.id)
+        assertEquals("Coffee and cake", updated.title)
+        assertEquals(6_000L, updated.amountMinor)
+    }
+
+    @Test
+    fun `deleteById removes only that row`() = runTest {
+        val dao = database.expenseDao()
+        val keep = insert("Keep", 100L, 1_500_000L)
+        val drop = insert("Drop", 200L, 1_600_000L)
+
+        dao.deleteById(drop)
+
+        val rows = dao.observeBetween(0L, Long.MAX_VALUE).first()
+        assertEquals(listOf(keep), rows.map { it.id })
+    }
+}

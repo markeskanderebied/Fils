@@ -3,6 +3,7 @@ package com.markeskanderebied.fils.ui.expenses
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.markeskanderebied.fils.core.MoneyFormatter
+import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
@@ -20,8 +21,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class ExpenseListUiState(
+    /** The current month's expenses, after the category filter. */
     val expenses: List<Expense> = emptyList(),
-    val monthTotalFormatted: String = MoneyFormatter.format(0L),
+    val selectedCategory: Category? = null,
+    val summaryLabel: String = "Spent this month",
+    val summaryTotalFormatted: String = MoneyFormatter.format(0L),
+    val summaryExpenseCount: Int = 0,
     val isLoading: Boolean = true,
     val error: String? = null
 )
@@ -36,15 +41,28 @@ class ExpenseListViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val errorFlow = MutableStateFlow<String?>(null)
+    private val categoryFilter = MutableStateFlow<Category?>(null)
 
     val uiState: StateFlow<ExpenseListUiState> = combine(
         observeExpenses(),
         observeMonthlyTotal(),
+        categoryFilter,
         errorFlow
-    ) { expenses, totalMinor, error ->
+    ) { monthExpenses, monthTotalMinor, category, error ->
+        val visible = when (category) {
+            null -> monthExpenses
+            else -> monthExpenses.filter { it.category == category }
+        }
         ExpenseListUiState(
-            expenses = expenses,
-            monthTotalFormatted = MoneyFormatter.format(totalMinor),
+            expenses = visible,
+            selectedCategory = category,
+            summaryLabel = if (category == null) "Spent this month" else "${category.label} this month",
+            // The unfiltered total comes from SQLite; a filtered one is the sum of the
+            // rows already on screen, so the card and the list can never disagree.
+            summaryTotalFormatted = MoneyFormatter.format(
+                if (category == null) monthTotalMinor else visible.sumOf { it.amountMinor }
+            ),
+            summaryExpenseCount = visible.size,
             isLoading = false,
             error = error
         )
@@ -53,6 +71,10 @@ class ExpenseListViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ExpenseListUiState()
     )
+
+    fun selectCategory(category: Category?) {
+        categoryFilter.value = category
+    }
 
     fun add(draft: ExpenseDraft) =
         submit("Could not save that expense") { addExpenseUseCase(draft) }

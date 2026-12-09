@@ -2,6 +2,7 @@ package com.markeskanderebied.fils.ui
 
 import com.markeskanderebied.fils.domain.FakeExpenseRepository
 import com.markeskanderebied.fils.domain.model.Category
+import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
@@ -36,10 +37,14 @@ class ExpenseListViewModelTest {
         deleteExpenseUseCase = DeleteExpenseUseCase(repository)
     )
 
-    private fun draft(title: String, amountMinor: Long) = ExpenseDraft(
+    private fun draft(
+        title: String,
+        amountMinor: Long,
+        category: Category = Category.FOOD
+    ) = ExpenseDraft(
         title = title,
         amountMinor = amountMinor,
-        category = Category.FOOD,
+        category = category,
         dateMillis = System.currentTimeMillis()
     )
 
@@ -53,7 +58,8 @@ class ExpenseListViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.expenses.isEmpty())
-        assertEquals("0.00 EGP", state.monthTotalFormatted)
+        assertEquals("0.00 EGP", state.summaryTotalFormatted)
+        assertEquals("Spent this month", state.summaryLabel)
         assertTrue(!state.isLoading)
         collector.cancel()
     }
@@ -71,7 +77,8 @@ class ExpenseListViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(1, state.expenses.size)
-        assertEquals("125.00 EGP", state.monthTotalFormatted)
+        assertEquals("125.00 EGP", state.summaryTotalFormatted)
+        assertEquals(1, state.summaryExpenseCount)
         collector.cancel()
     }
 
@@ -94,7 +101,7 @@ class ExpenseListViewModelTest {
         assertEquals(1, state.expenses.size)
         assertEquals(saved.id, state.expenses.single().id)
         assertEquals("Lunch with Sara", state.expenses.single().title)
-        assertEquals("200.00 EGP", state.monthTotalFormatted)
+        assertEquals("200.00 EGP", state.summaryTotalFormatted)
         assertNull(state.error)
         collector.cancel()
     }
@@ -117,7 +124,7 @@ class ExpenseListViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.error != null)
         assertEquals("Lunch", state.expenses.single().title)
-        assertEquals("125.00 EGP", state.monthTotalFormatted)
+        assertEquals("125.00 EGP", state.summaryTotalFormatted)
         collector.cancel()
     }
 
@@ -138,7 +145,7 @@ class ExpenseListViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.expenses.isEmpty())
-        assertEquals("0.00 EGP", state.monthTotalFormatted)
+        assertEquals("0.00 EGP", state.summaryTotalFormatted)
         collector.cancel()
     }
 
@@ -155,6 +162,101 @@ class ExpenseListViewModelTest {
 
         assertTrue(viewModel.uiState.value.error != null)
         assertTrue(viewModel.uiState.value.expenses.isEmpty())
+        collector.cancel()
+    }
+
+    @Test
+    fun `filtering by category narrows the list and the summary`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        viewModel.add(draft(title = "Taxi", amountMinor = 3_000L, category = Category.TRANSPORT))
+        advanceUntilIdle()
+
+        viewModel.selectCategory(Category.TRANSPORT)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(Category.TRANSPORT, state.selectedCategory)
+        assertEquals("Taxi", state.expenses.single().title)
+        assertEquals("Transport this month", state.summaryLabel)
+        assertEquals("30.00 EGP", state.summaryTotalFormatted)
+        assertEquals(1, state.summaryExpenseCount)
+        collector.cancel()
+    }
+
+    @Test
+    fun `clearing the filter brings the whole month back`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        viewModel.add(draft(title = "Taxi", amountMinor = 3_000L, category = Category.TRANSPORT))
+        advanceUntilIdle()
+
+        viewModel.selectCategory(Category.TRANSPORT)
+        advanceUntilIdle()
+        viewModel.selectCategory(null)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.selectedCategory)
+        assertEquals(2, state.expenses.size)
+        assertEquals("Spent this month", state.summaryLabel)
+        assertEquals("155.00 EGP", state.summaryTotalFormatted)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a category with nothing in it shows an empty list and a zero summary`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        advanceUntilIdle()
+
+        viewModel.selectCategory(Category.HEALTH)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.expenses.isEmpty())
+        assertEquals("Health this month", state.summaryLabel)
+        assertEquals("0.00 EGP", state.summaryTotalFormatted)
+        assertEquals(0, state.summaryExpenseCount)
+        collector.cancel()
+    }
+
+    @Test
+    fun `an expense outside the current month is not on the screen`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        repository.add(
+            Expense(
+                title = "Last month",
+                amountMinor = 50_000L,
+                category = Category.FOOD,
+                dateMillis = System.currentTimeMillis() - 40L * 24L * 60L * 60L * 1000L
+            )
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.expenses.isEmpty())
+        assertEquals("0.00 EGP", state.summaryTotalFormatted)
         collector.cancel()
     }
 }

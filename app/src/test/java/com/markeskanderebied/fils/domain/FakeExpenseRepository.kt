@@ -10,7 +10,14 @@ class FakeExpenseRepository : ExpenseRepository {
 
     private val expenses = MutableStateFlow<List<Expense>>(emptyList())
 
-    override fun observeExpenses(): Flow<List<Expense>> = expenses
+    override fun observeExpenses(
+        startMillis: Long,
+        endMillisExclusive: Long
+    ): Flow<List<Expense>> =
+        expenses.map { rows ->
+            rows.filter { it.dateMillis >= startMillis && it.dateMillis < endMillisExclusive }
+                .sortedByDescending { it.dateMillis }
+        }
 
     override fun observeTotal(startMillis: Long, endMillisExclusive: Long): Flow<Long> =
         expenses.map { rows ->

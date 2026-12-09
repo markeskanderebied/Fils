@@ -12,6 +12,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 - Tap any row to edit it. The dialog opens prefilled, keeps the original date, and saves over the same row.
 - Delete an expense from its row.
 - The current month's total and expense count sit at the top of the list and follow every change.
+- Filter the month by category with the chips under the total. The card then shows that category's total and count, and All brings the whole month back.
 - The "Fils month total" widget shows the same total on the home screen.
 
 ## Try it
@@ -58,6 +59,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **One set of rules for a draft.** `AddExpenseUseCase` and `UpdateExpenseUseCase` share the same validation, so the two paths can never disagree about what a usable expense looks like.
 
+**The screen shows one month.** The list and the card read the same half-open month window, so the rows you see and the total you see always describe the same set. Browsing other months arrives with the date filter on the roadmap.
+
 **One dialog for add and edit.** `ExpenseEditorDialog` takes an optional initial expense. Pass null to add, pass a row to edit; an edit keeps the stored date, a new expense is stamped with the current time.
 
 **Writes go through the view model.** `ExpenseListViewModel` runs every write and turns a rejection into the message the screen shows, so the UI never decides what is valid.
@@ -69,8 +72,9 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `MoneyFormatterTest` - formatting, parsing, and the editable round trip
 - `MonthBoundsTest` - the half-open month window, including February
 - `AddExpenseUseCaseTest` / `UpdateExpenseUseCaseTest` - validation, trimming, and that an edit leaves other rows untouched
-- `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, and a rejected draft surfaces an error
-- `DemoExpensesTest` - seeded rows are valid, inside the month, and never in the future
+- `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, the category filter narrows both, and a rejected draft surfaces an error
+- `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, update and delete
+- `DemoExpensesTest` / `SeedDemoDataTest` - seeded rows are valid, inside the month, never in the future, and a brand new database really gets them
 
 ## CI
 
@@ -81,6 +85,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - [x] Room-backed expense list with add, edit and delete
 - [x] Month total and home-screen widget
 - [x] Demo data on first launch
+- [x] Filter the month by category
 - [ ] Category breakdown for the current month
 - [ ] Monthly budget with a progress bar
 - [ ] CSV export

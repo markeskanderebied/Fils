@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.Flow
 class ObserveExpensesUseCase @Inject constructor(
     private val repository: ExpenseRepository
 ) {
-    operator fun invoke(): Flow<List<Expense>> = repository.observeExpenses()
+    operator fun invoke(range: MonthRange = MonthBounds.current()): Flow<List<Expense>> =
+        repository.observeExpenses(range.startMillis, range.endMillisExclusive)
 }
 
 class ObserveMonthlyTotalUseCase @Inject constructor(
