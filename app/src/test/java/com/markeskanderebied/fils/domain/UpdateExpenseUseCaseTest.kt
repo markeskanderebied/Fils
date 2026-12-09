@@ -45,7 +45,7 @@ class UpdateExpenseUseCaseTest {
         val result = useCase(id, draft(title = "   "))
 
         assertTrue(result.isFailure)
-        assertEquals("Lunch", repository.observeExpenses().first().single().title)
+        assertEquals("Lunch", repository.observeExpenses(0L, Long.MAX_VALUE).first().single().title)
     }
 
     @Test
@@ -74,7 +74,7 @@ class UpdateExpenseUseCaseTest {
         )
 
         assertTrue(result.isSuccess)
-        val stored = repository.observeExpenses().first().single()
+        val stored = repository.observeExpenses(0L, Long.MAX_VALUE).first().single()
         assertEquals(id, stored.id)
         assertEquals("Dinner", stored.title)
         assertEquals(21_000L, stored.amountMinor)
@@ -88,7 +88,7 @@ class UpdateExpenseUseCaseTest {
 
         useCase(second, draft(title = "Taxi home", amountMinor = 3_500L, dateMillis = 500L))
 
-        val stored = repository.observeExpenses().first()
+        val stored = repository.observeExpenses(0L, Long.MAX_VALUE).first()
         assertEquals(2, stored.size)
         val lunch = stored.first { it.id == first }
         val taxi = stored.first { it.id == second }

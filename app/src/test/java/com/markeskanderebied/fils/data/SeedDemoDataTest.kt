@@ -39,14 +39,20 @@ class SeedDemoDataTest {
         context.deleteDatabase(FilsDatabase.NAME)
     }
 
+    private suspend fun currentMonthRows(database: FilsDatabase) = MonthBounds.current().let { range ->
+        database.expenseDao().observeBetween(range.startMillis, range.endMillisExclusive).first()
+    }
+
     @Test
     fun `a new database opens with the demo expenses already in it`() = runTest {
         val now = System.currentTimeMillis()
+        val range = MonthBounds.of(now)
         val database = DatabaseModule.provideDatabase(context)
         try {
-            val rows = database.expenseDao().observeAll().first()
+            val rows = database.expenseDao()
+                .observeBetween(range.startMillis, range.endMillisExclusive)
+                .first()
             val expected = DemoExpenses.forMonthOf(now)
-            val range = MonthBounds.of(now)
 
             assertEquals(expected.size, rows.size)
             assertEquals(expected.map { it.title }.toSet(), rows.map { it.title }.toSet())
@@ -61,12 +67,12 @@ class SeedDemoDataTest {
     @Test
     fun `reopening the database does not seed a second time`() = runTest {
         val first = DatabaseModule.provideDatabase(context)
-        val seededCount = first.expenseDao().observeAll().first().size
+        val seededCount = currentMonthRows(first).size
         first.close()
 
         val second = DatabaseModule.provideDatabase(context)
         try {
-            assertEquals(seededCount, second.expenseDao().observeAll().first().size)
+            assertEquals(seededCount, currentMonthRows(second).size)
         } finally {
             second.close()
         }

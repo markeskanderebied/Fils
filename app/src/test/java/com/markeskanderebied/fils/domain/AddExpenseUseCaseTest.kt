@@ -47,7 +47,7 @@ class AddExpenseUseCaseTest {
         val result = useCase(draft(title = "  Coffee  "))
         assertTrue(result.isSuccess)
 
-        val saved = repository.observeExpenses().first()
+        val saved = repository.observeExpenses(0L, Long.MAX_VALUE).first()
         assertEquals(1, saved.size)
         assertEquals("Coffee", saved.first().title)
         assertEquals(4_500L, saved.first().amountMinor)
