@@ -1,13 +1,17 @@
 package com.markeskanderebied.fils.ui
 
+import com.markeskanderebied.fils.domain.FakeBudgetRepository
 import com.markeskanderebied.fils.domain.FakeExpenseRepository
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
+import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
+import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
+import com.markeskanderebied.fils.domain.usecase.SetBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.UpdateExpenseUseCase
 import com.markeskanderebied.fils.ui.expenses.ExpenseListViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,13 +32,17 @@ class ExpenseListViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeExpenseRepository()
+    private val budgetRepository = FakeBudgetRepository()
 
     private fun buildViewModel() = ExpenseListViewModel(
         observeExpenses = ObserveExpensesUseCase(repository),
         observeMonthlyTotal = ObserveMonthlyTotalUseCase(repository),
+        observeBudgets = ObserveBudgetsUseCase(budgetRepository),
         addExpenseUseCase = AddExpenseUseCase(repository),
         updateExpenseUseCase = UpdateExpenseUseCase(repository),
-        deleteExpenseUseCase = DeleteExpenseUseCase(repository)
+        deleteExpenseUseCase = DeleteExpenseUseCase(repository),
+        setBudgetUseCase = SetBudgetUseCase(budgetRepository),
+        clearBudgetUseCase = ClearBudgetUseCase(budgetRepository)
     )
 
     private fun draft(
@@ -60,6 +68,7 @@ class ExpenseListViewModelTest {
         assertTrue(state.expenses.isEmpty())
         assertEquals("0.00 EGP", state.summaryTotalFormatted)
         assertEquals("Spent this month", state.summaryLabel)
+        assertNull(state.budget)
         assertTrue(!state.isLoading)
         collector.cancel()
     }
@@ -257,6 +266,114 @@ class ExpenseListViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.expenses.isEmpty())
         assertEquals("0.00 EGP", state.summaryTotalFormatted)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a budget on the filtered category shows what is left`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        advanceUntilIdle()
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+        viewModel.saveBudget(50_000L)
+        advanceUntilIdle()
+
+        val budget = requireNotNull(viewModel.uiState.value.budget)
+        assertEquals(50_000L, budget.limitMinor)
+        assertEquals("500.00 EGP", budget.limitFormatted)
+        assertEquals("375.00 EGP", budget.remainingFormatted)
+        assertEquals(0.25f, budget.spentFraction, 0.001f)
+        assertTrue(!budget.isOverBudget)
+        collector.cancel()
+    }
+
+    @Test
+    fun `spending past the budget is flagged as over`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Groceries", amountMinor = 60_000L, category = Category.FOOD))
+        advanceUntilIdle()
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+        viewModel.saveBudget(50_000L)
+        advanceUntilIdle()
+
+        val budget = requireNotNull(viewModel.uiState.value.budget)
+        assertTrue(budget.isOverBudget)
+        assertEquals("100.00 EGP", budget.remainingFormatted)
+        assertEquals(1f, budget.spentFraction, 0.001f)
+        collector.cancel()
+    }
+
+    @Test
+    fun `no budget means no budget line on the card`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        advanceUntilIdle()
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.budget)
+        collector.cancel()
+    }
+
+    @Test
+    fun `saving an empty budget removes it`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.selectCategory(Category.BILLS)
+        advanceUntilIdle()
+        viewModel.saveBudget(90_000L)
+        advanceUntilIdle()
+        assertEquals(90_000L, requireNotNull(viewModel.uiState.value.budget).limitMinor)
+
+        viewModel.saveBudget(null)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.budget)
+        assertNull(viewModel.uiState.value.error)
+        collector.cancel()
+    }
+
+    @Test
+    fun `the budget follows the selected category`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+        viewModel.saveBudget(50_000L)
+        advanceUntilIdle()
+
+        viewModel.selectCategory(Category.TRANSPORT)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.budget)
+
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+        assertEquals(50_000L, requireNotNull(viewModel.uiState.value.budget).limitMinor)
         collector.cancel()
     }
 }

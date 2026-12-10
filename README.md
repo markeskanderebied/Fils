@@ -13,6 +13,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 - Delete an expense from its row.
 - The current month's total and expense count sit at the top of the list and follow every change.
 - Filter the month by category with the chips under the total. The card then shows that category's total and count, and All brings the whole month back.
+- Set a monthly budget per category from that filtered card. The card grows a progress bar and tells you what is left of the budget, and turns red with the amount you are over once you pass it. Saving an empty amount removes the budget.
 - The "Fils month total" widget shows the same total on the home screen.
 
 ## Try it
@@ -44,7 +45,7 @@ Requires JDK 17 and the Android SDK with compileSdk 35. To run it on a device or
 ```
 app/src/main/java/com/markeskanderebied/fils/
   core/         money formatting and parsing
-  data/         Room entities, DAO, database, demo data, repository implementation
+  data/         Room entities, DAOs, database and migration, demo data, repositories
   di/           Hilt modules
   domain/       models, repository interface, use cases
   ui/           Compose screens, view model, theme
@@ -61,6 +62,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **The screen shows one month.** The list and the card read the same half-open month window, so the rows you see and the total you see always describe the same set. Browsing other months arrives with the date filter on the roadmap.
 
+**Budgets are a table, not a preference.** A category has at most one budget, so the category is the primary key and saving twice replaces the row. That is database version 2, with a 1 -> 2 migration that only creates the new table; Room validates the result the first time an existing install opens it.
+
 **One dialog for add and edit.** `ExpenseEditorDialog` takes an optional initial expense. Pass null to add, pass a row to edit; an edit keeps the stored date, a new expense is stamped with the current time.
 
 **Writes go through the view model.** `ExpenseListViewModel` runs every write and turns a rejection into the message the screen shows, so the UI never decides what is valid.
@@ -72,7 +75,9 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `MoneyFormatterTest` - formatting, parsing, and the editable round trip
 - `MonthBoundsTest` - the half-open month window, including February
 - `AddExpenseUseCaseTest` / `UpdateExpenseUseCaseTest` - validation, trimming, and that an edit leaves other rows untouched
-- `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, the category filter narrows both, and a rejected draft surfaces an error
+- `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, the category filter narrows both, a budget shows what is left or how far over it is, and a rejected draft surfaces an error
+- `SetBudgetUseCaseTest` - a budget has to be positive, setting it twice replaces it, clearing touches one category
+- `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, update and delete
 - `DemoExpensesTest` / `SeedDemoDataTest` - seeded rows are valid, inside the month, never in the future, and a brand new database really gets them
 
@@ -87,6 +92,6 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - [x] Demo data on first launch
 - [x] Filter the month by category
 - [ ] Category breakdown for the current month
-- [ ] Monthly budget with a progress bar
+- [x] Monthly budget per category with a progress bar
 - [ ] CSV export
 - [ ] Instrumented tests for the DAO

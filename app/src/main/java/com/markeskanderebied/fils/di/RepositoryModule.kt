@@ -1,6 +1,8 @@
 package com.markeskanderebied.fils.di
 
+import com.markeskanderebied.fils.data.repository.BudgetRepositoryImpl
 import com.markeskanderebied.fils.data.repository.ExpenseRepositoryImpl
+import com.markeskanderebied.fils.domain.repository.BudgetRepository
 import com.markeskanderebied.fils.domain.repository.ExpenseRepository
 import dagger.Binds
 import dagger.Module
@@ -15,4 +17,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindExpenseRepository(impl: ExpenseRepositoryImpl): ExpenseRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBudgetRepository(impl: BudgetRepositoryImpl): BudgetRepository
 }

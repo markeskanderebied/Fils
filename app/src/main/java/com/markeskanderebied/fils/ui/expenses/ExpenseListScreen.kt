@@ -22,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -48,6 +49,7 @@ import com.markeskanderebied.fils.domain.model.Expense
 fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = state.expenses.firstOrNull { it.id == editingId }
 
@@ -77,7 +79,10 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
             MonthSummaryCard(
                 label = state.summaryLabel,
                 totalFormatted = state.summaryTotalFormatted,
-                expenseCount = state.summaryExpenseCount
+                expenseCount = state.summaryExpenseCount,
+                budget = state.budget,
+                canSetBudget = state.selectedCategory != null,
+                onSetBudget = { showBudgetDialog = true }
             )
             Spacer(modifier = Modifier.height(12.dp))
             CategoryFilterRow(
@@ -133,6 +138,19 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
         )
     }
 
+    val budgetCategory = state.selectedCategory
+    if (showBudgetDialog && budgetCategory != null) {
+        BudgetEditorDialog(
+            category = budgetCategory,
+            initialAmountMinor = state.budget?.limitMinor,
+            onDismiss = { showBudgetDialog = false },
+            onSave = { amount ->
+                viewModel.saveBudget(amount)
+                showBudgetDialog = false
+            }
+        )
+    }
+
     val error = state.error
     if (error != null) {
         AlertDialog(
@@ -146,7 +164,14 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun MonthSummaryCard(label: String, totalFormatted: String, expenseCount: Int) {
+private fun MonthSummaryCard(
+    label: String,
+    totalFormatted: String,
+    expenseCount: Int,
+    budget: BudgetUiState?,
+    canSetBudget: Boolean,
+    onSetBudget: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -154,18 +179,53 @@ private fun MonthSummaryCard(label: String, totalFormatted: String, expenseCount
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge
-            )
-            Text(
-                text = totalFormatted,
-                style = MaterialTheme.typography.headlineMedium
-            )
-            Text(
-                text = if (expenseCount == 1) "1 expense" else "$expenseCount expenses",
-                style = MaterialTheme.typography.bodySmall
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        text = totalFormatted,
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                    Text(
+                        text = if (expenseCount == 1) "1 expense" else "$expenseCount expenses",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (canSetBudget) {
+                    TextButton(onClick = onSetBudget) {
+                        Text(if (budget == null) "Set budget" else "Edit budget")
+                    }
+                }
+            }
+            if (budget != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    progress = { budget.spentFraction },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (budget.isOverBudget) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                )
+                Text(
+                    text = if (budget.isOverBudget) {
+                        "${budget.remainingFormatted} over the ${budget.limitFormatted} budget"
+                    } else {
+                        "${budget.remainingFormatted} left of ${budget.limitFormatted}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (budget.isOverBudget) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.markeskanderebied.fils.data.local.BudgetDao
 import com.markeskanderebied.fils.data.local.DemoExpenses
 import com.markeskanderebied.fils.data.local.ExpenseDao
 import com.markeskanderebied.fils.data.local.FilsDatabase
@@ -23,10 +24,14 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): FilsDatabase =
         Room.databaseBuilder(context, FilsDatabase::class.java, FilsDatabase.NAME)
             .addCallback(SeedDemoDataCallback)
+            .addMigrations(FilsDatabase.MIGRATION_1_2)
             .build()
 
     @Provides
     fun provideExpenseDao(database: FilsDatabase): ExpenseDao = database.expenseDao()
+
+    @Provides
+    fun provideBudgetDao(database: FilsDatabase): BudgetDao = database.budgetDao()
 }
 
 /**
