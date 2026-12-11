@@ -38,16 +38,20 @@ class ExpenseDaoTest {
         database.close()
     }
 
-    private suspend fun insert(title: String, amountMinor: Long, dateMillis: Long): Long =
-        database.expenseDao().insert(
-            ExpenseEntity(
-                title = title,
-                amountMinor = amountMinor,
-                category = "FOOD",
-                dateMillis = dateMillis,
-                note = ""
-            )
+    private suspend fun insert(
+        title: String,
+        amountMinor: Long,
+        dateMillis: Long,
+        category: String = "FOOD"
+    ): Long = database.expenseDao().insert(
+        ExpenseEntity(
+            title = title,
+            amountMinor = amountMinor,
+            category = category,
+            dateMillis = dateMillis,
+            note = ""
         )
+    )
 
     @Test
     fun `observeBetween returns only the rows inside the window`() = runTest {
@@ -80,6 +84,23 @@ class ExpenseDaoTest {
         insert("Before", 900L, 500_000L)
 
         assertEquals(1_500L, dao.observeTotalBetween(1_000_000L, 2_000_000L).first())
+    }
+
+    @Test
+    fun `observeTotalsByCategory groups the window and puts the biggest first`() = runTest {
+        val dao = database.expenseDao()
+        insert("Lunch", 5_000L, 1_500_000L, category = "FOOD")
+        insert("Coffee", 2_500L, 1_600_000L, category = "FOOD")
+        insert("Taxi", 9_000L, 1_700_000L, category = "TRANSPORT")
+        insert("Last month", 50_000L, 500_000L, category = "BILLS")
+
+        val totals = dao.observeTotalsByCategory(1_000_000L, 2_000_000L).first()
+
+        assertEquals(2, totals.size)
+        assertEquals("TRANSPORT", totals[0].category)
+        assertEquals(9_000L, totals[0].totalMinor)
+        assertEquals("FOOD", totals[1].category)
+        assertEquals(7_500L, totals[1].totalMinor)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.domain
 
+import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.repository.ExpenseRepository
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,17 @@ class FakeExpenseRepository : ExpenseRepository {
         expenses.map { rows ->
             rows.filter { it.dateMillis >= startMillis && it.dateMillis < endMillisExclusive }
                 .sumOf { it.amountMinor }
+        }
+
+    override fun observeCategoryTotals(
+        startMillis: Long,
+        endMillisExclusive: Long
+    ): Flow<List<CategoryTotal>> =
+        expenses.map { rows ->
+            rows.filter { it.dateMillis >= startMillis && it.dateMillis < endMillisExclusive }
+                .groupBy { it.category }
+                .map { (category, group) -> CategoryTotal(category, group.sumOf { it.amountMinor }) }
+                .sortedByDescending { it.totalMinor }
         }
 
     override suspend fun add(expense: Expense): Long {

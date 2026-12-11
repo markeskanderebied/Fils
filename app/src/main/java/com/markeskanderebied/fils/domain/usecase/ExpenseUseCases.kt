@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.domain.usecase
 
+import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.model.MonthBounds
@@ -21,6 +22,13 @@ class ObserveMonthlyTotalUseCase @Inject constructor(
 ) {
     operator fun invoke(range: MonthRange = MonthBounds.current()): Flow<Long> =
         repository.observeTotal(range.startMillis, range.endMillisExclusive)
+}
+
+class ObserveCategoryTotalsUseCase @Inject constructor(
+    private val repository: ExpenseRepository
+) {
+    operator fun invoke(range: MonthRange = MonthBounds.current()): Flow<List<CategoryTotal>> =
+        repository.observeCategoryTotals(range.startMillis, range.endMillisExclusive)
 }
 
 class AddExpenseUseCase @Inject constructor(

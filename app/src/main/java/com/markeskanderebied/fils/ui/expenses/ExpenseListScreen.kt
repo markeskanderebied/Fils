@@ -105,6 +105,9 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 96.dp)
                 ) {
+                    if (state.breakdown.isNotEmpty()) {
+                        item { CategoryBreakdownCard(items = state.breakdown) }
+                    }
                     items(items = state.expenses, key = { it.id }) { expense ->
                         ExpenseRow(
                             expense = expense,

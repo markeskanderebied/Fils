@@ -9,6 +9,7 @@ import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
+import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
 import com.markeskanderebied.fils.domain.usecase.SetBudgetUseCase
@@ -37,6 +38,7 @@ class ExpenseListViewModelTest {
     private fun buildViewModel() = ExpenseListViewModel(
         observeExpenses = ObserveExpensesUseCase(repository),
         observeMonthlyTotal = ObserveMonthlyTotalUseCase(repository),
+        observeCategoryTotals = ObserveCategoryTotalsUseCase(repository),
         observeBudgets = ObserveBudgetsUseCase(budgetRepository),
         addExpenseUseCase = AddExpenseUseCase(repository),
         updateExpenseUseCase = UpdateExpenseUseCase(repository),
@@ -374,6 +376,65 @@ class ExpenseListViewModelTest {
         viewModel.selectCategory(Category.FOOD)
         advanceUntilIdle()
         assertEquals(50_000L, requireNotNull(viewModel.uiState.value.budget).limitMinor)
+        collector.cancel()
+    }
+
+    @Test
+    fun `the breakdown splits the month by category, biggest first`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        viewModel.add(draft(title = "Coffee", amountMinor = 2_500L, category = Category.FOOD))
+        viewModel.add(draft(title = "Taxi", amountMinor = 3_000L, category = Category.TRANSPORT))
+        advanceUntilIdle()
+
+        val breakdown = viewModel.uiState.value.breakdown
+        assertEquals(2, breakdown.size)
+        assertEquals(Category.FOOD, breakdown[0].category)
+        assertEquals("150.00 EGP", breakdown[0].totalFormatted)
+        assertEquals("83%", breakdown[0].shareLabel)
+        assertEquals(0.8333f, breakdown[0].shareFraction, 0.001f)
+        assertEquals(Category.TRANSPORT, breakdown[1].category)
+        assertEquals("30.00 EGP", breakdown[1].totalFormatted)
+        assertEquals("17%", breakdown[1].shareLabel)
+        collector.cancel()
+    }
+
+    @Test
+    fun `the breakdown steps aside while a category is filtered`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.breakdown.size)
+
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.breakdown.isEmpty())
+
+        viewModel.selectCategory(null)
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.breakdown.size)
+        collector.cancel()
+    }
+
+    @Test
+    fun `an empty month has no breakdown`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.breakdown.isEmpty())
         collector.cancel()
     }
 }

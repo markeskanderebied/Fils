@@ -3,6 +3,8 @@ package com.markeskanderebied.fils.data.repository
 import com.markeskanderebied.fils.data.local.ExpenseDao
 import com.markeskanderebied.fils.data.local.toDomain
 import com.markeskanderebied.fils.data.local.toEntity
+import com.markeskanderebied.fils.domain.model.Category
+import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.repository.ExpenseRepository
 import javax.inject.Inject
@@ -19,6 +21,14 @@ class ExpenseRepositoryImpl @Inject constructor(
 
     override fun observeTotal(startMillis: Long, endMillisExclusive: Long): Flow<Long> =
         dao.observeTotalBetween(startMillis, endMillisExclusive)
+
+    override fun observeCategoryTotals(
+        startMillis: Long,
+        endMillisExclusive: Long
+    ): Flow<List<CategoryTotal>> =
+        dao.observeTotalsByCategory(startMillis, endMillisExclusive).map { rows ->
+            rows.map { row -> CategoryTotal(Category.fromStorage(row.category), row.totalMinor) }
+        }
 
     override suspend fun add(expense: Expense): Long = dao.insert(expense.toEntity())
 

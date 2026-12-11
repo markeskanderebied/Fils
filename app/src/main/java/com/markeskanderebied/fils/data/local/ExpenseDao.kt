@@ -23,6 +23,17 @@ interface ExpenseDao {
     )
     fun observeTotalBetween(startMillis: Long, endMillisExclusive: Long): Flow<Long>
 
+    /** One total per category in the window, biggest first. SQLite does the grouping. */
+    @Query(
+        "SELECT category, SUM(amountMinor) AS totalMinor FROM expenses " +
+            "WHERE dateMillis >= :startMillis AND dateMillis < :endMillisExclusive " +
+            "GROUP BY category ORDER BY totalMinor DESC"
+    )
+    fun observeTotalsByCategory(
+        startMillis: Long,
+        endMillisExclusive: Long
+    ): Flow<List<CategoryTotalRow>>
+
     @Insert
     suspend fun insert(entity: ExpenseEntity): Long
 

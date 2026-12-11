@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.Category
+import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.model.MonthlyBudget
@@ -11,6 +12,7 @@ import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
+import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
 import com.markeskanderebied.fils.domain.usecase.SetBudgetUseCase
@@ -18,6 +20,7 @@ import com.markeskanderebied.fils.domain.usecase.UpdateExpenseUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +37,14 @@ data class BudgetUiState(
     val isOverBudget: Boolean
 )
 
+/** One bar of the month breakdown. */
+data class CategoryBreakdownItem(
+    val category: Category,
+    val totalFormatted: String,
+    val shareFraction: Float,
+    val shareLabel: String
+)
+
 data class ExpenseListUiState(
     /** The current month's expenses, after the category filter. */
     val expenses: List<Expense> = emptyList(),
@@ -42,6 +53,8 @@ data class ExpenseListUiState(
     val summaryTotalFormatted: String = MoneyFormatter.format(0L),
     val summaryExpenseCount: Int = 0,
     val budget: BudgetUiState? = null,
+    /** How the month splits across categories, biggest first. Empty while filtering. */
+    val breakdown: List<CategoryBreakdownItem> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null
 )
@@ -50,6 +63,7 @@ data class ExpenseListUiState(
 class ExpenseListViewModel @Inject constructor(
     observeExpenses: ObserveExpensesUseCase,
     observeMonthlyTotal: ObserveMonthlyTotalUseCase,
+    observeCategoryTotals: ObserveCategoryTotalsUseCase,
     observeBudgets: ObserveBudgetsUseCase,
     private val addExpenseUseCase: AddExpenseUseCase,
     private val updateExpenseUseCase: UpdateExpenseUseCase,
@@ -61,13 +75,23 @@ class ExpenseListViewModel @Inject constructor(
     private val errorFlow = MutableStateFlow<String?>(null)
     private val categoryFilter = MutableStateFlow<Category?>(null)
 
-    val uiState: StateFlow<ExpenseListUiState> = combine(
+    /**
+     * The month's rows and its per-category totals travel together, so the list and the
+     * breakdown always describe the same month.
+     */
+    private val month = combine(
         observeExpenses(),
+        observeCategoryTotals()
+    ) { rows, totals -> rows to totals }
+
+    val uiState: StateFlow<ExpenseListUiState> = combine(
+        month,
         observeMonthlyTotal(),
         categoryFilter,
         observeBudgets(),
         errorFlow
-    ) { monthExpenses, monthTotalMinor, category, budgets, error ->
+    ) { monthData, monthTotalMinor, category, budgets, error ->
+        val (monthExpenses, categoryTotals) = monthData
         val visible = when (category) {
             null -> monthExpenses
             else -> monthExpenses.filter { it.category == category }
@@ -84,6 +108,9 @@ class ExpenseListViewModel @Inject constructor(
             ),
             summaryExpenseCount = visible.size,
             budget = category?.let { selected -> budgetState(budgets, selected, spentMinor) },
+            // The breakdown describes the whole month, so it steps aside while one
+            // category is selected and the card already answers the question.
+            breakdown = if (category == null) breakdownOf(categoryTotals) else emptyList(),
             isLoading = false,
             error = error
         )
@@ -146,5 +173,19 @@ class ExpenseListViewModel @Inject constructor(
             spentFraction = (spentMinor.toFloat() / budget.amountMinor).coerceIn(0f, 1f),
             isOverBudget = remainingMinor < 0L
         )
+    }
+
+    private fun breakdownOf(totals: List<CategoryTotal>): List<CategoryBreakdownItem> {
+        val monthTotalMinor = totals.sumOf { it.totalMinor }
+        if (monthTotalMinor <= 0L) return emptyList()
+        return totals.map { total ->
+            val share = total.totalMinor.toFloat() / monthTotalMinor
+            CategoryBreakdownItem(
+                category = total.category,
+                totalFormatted = MoneyFormatter.format(total.totalMinor),
+                shareFraction = share.coerceIn(0f, 1f),
+                shareLabel = "${(share * 100).roundToInt()}%"
+            )
+        }
     }
 }
