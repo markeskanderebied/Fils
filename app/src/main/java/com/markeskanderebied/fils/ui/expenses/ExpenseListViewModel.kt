@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.CategoryTotal
+import com.markeskanderebied.fils.domain.model.CsvExport
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.model.MonthlyBudget
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
+import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
@@ -24,6 +26,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -69,11 +72,16 @@ class ExpenseListViewModel @Inject constructor(
     private val updateExpenseUseCase: UpdateExpenseUseCase,
     private val deleteExpenseUseCase: DeleteExpenseUseCase,
     private val setBudgetUseCase: SetBudgetUseCase,
-    private val clearBudgetUseCase: ClearBudgetUseCase
+    private val clearBudgetUseCase: ClearBudgetUseCase,
+    private val buildMonthCsvUseCase: BuildMonthCsvUseCase
 ) : ViewModel() {
 
     private val errorFlow = MutableStateFlow<String?>(null)
     private val categoryFilter = MutableStateFlow<Category?>(null)
+    private val shareEventFlow = MutableStateFlow<CsvExport?>(null)
+
+    /** A CSV waiting to be handed to the share sheet. The screen clears it when done. */
+    val shareEvent: StateFlow<CsvExport?> = shareEventFlow.asStateFlow()
 
     /**
      * The month's rows and its per-category totals travel together, so the list and the
@@ -144,6 +152,20 @@ class ExpenseListViewModel @Inject constructor(
 
     fun delete(expense: Expense) {
         viewModelScope.launch { deleteExpenseUseCase(expense.id) }
+    }
+
+    fun requestCsvExport() {
+        viewModelScope.launch {
+            runCatching { buildMonthCsvUseCase() }
+                .onSuccess { export -> shareEventFlow.value = export }
+                .onFailure { failure ->
+                    errorFlow.value = failure.message ?: "Could not build the CSV"
+                }
+        }
+    }
+
+    fun csvShared() {
+        shareEventFlow.value = null
     }
 
     fun dismissError() {

@@ -30,12 +30,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -48,6 +50,8 @@ import com.markeskanderebied.fils.domain.model.Expense
 @Composable
 fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val share by viewModel.shareEvent.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -57,6 +61,9 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
         topBar = {
             TopAppBar(
                 title = { Text("Fils") },
+                actions = {
+                    TextButton(onClick = viewModel::requestCsvExport) { Text("Export") }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
@@ -139,6 +146,13 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                 editingId = null
             }
         )
+    }
+
+    LaunchedEffect(share) {
+        share?.let { export ->
+            CsvSharing.share(context, export.fileName, export.content)
+            viewModel.csvShared()
+        }
     }
 
     val budgetCategory = state.selectedCategory

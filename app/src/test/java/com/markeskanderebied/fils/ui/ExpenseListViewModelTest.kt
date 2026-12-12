@@ -6,6 +6,7 @@ import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
+import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
@@ -44,7 +45,8 @@ class ExpenseListViewModelTest {
         updateExpenseUseCase = UpdateExpenseUseCase(repository),
         deleteExpenseUseCase = DeleteExpenseUseCase(repository),
         setBudgetUseCase = SetBudgetUseCase(budgetRepository),
-        clearBudgetUseCase = ClearBudgetUseCase(budgetRepository)
+        clearBudgetUseCase = ClearBudgetUseCase(budgetRepository),
+        buildMonthCsvUseCase = BuildMonthCsvUseCase(repository)
     )
 
     private fun draft(
@@ -435,6 +437,31 @@ class ExpenseListViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.breakdown.isEmpty())
+        collector.cancel()
+    }
+
+    @Test
+    fun `exporting hands the screen a csv file for the month`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L))
+        advanceUntilIdle()
+
+        viewModel.requestCsvExport()
+        advanceUntilIdle()
+
+        val export = requireNotNull(viewModel.shareEvent.value)
+        assertTrue(export.fileName.endsWith(".csv"))
+        assertTrue(export.content.startsWith("Date,Title,Category,Amount,Note"))
+        assertTrue(export.content.contains("Lunch"))
+        assertTrue(export.content.contains("125.00"))
+
+        viewModel.csvShared()
+        assertNull(viewModel.shareEvent.value)
         collector.cancel()
     }
 }
