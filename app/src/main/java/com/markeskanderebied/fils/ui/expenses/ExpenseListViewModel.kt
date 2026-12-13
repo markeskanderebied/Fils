@@ -9,6 +9,7 @@ import com.markeskanderebied.fils.domain.model.CsvExport
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.model.MonthlyBudget
+import com.markeskanderebied.fils.domain.model.matchesSearch
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
@@ -49,9 +50,10 @@ data class CategoryBreakdownItem(
 )
 
 data class ExpenseListUiState(
-    /** The current month's expenses, after the category filter. */
+    /** The current month's expenses, after the category filter and the search. */
     val expenses: List<Expense> = emptyList(),
     val selectedCategory: Category? = null,
+    val searchQuery: String = "",
     val summaryLabel: String = "Spent this month",
     val summaryTotalFormatted: String = MoneyFormatter.format(0L),
     val summaryExpenseCount: Int = 0,
@@ -78,6 +80,7 @@ class ExpenseListViewModel @Inject constructor(
 
     private val errorFlow = MutableStateFlow<String?>(null)
     private val categoryFilter = MutableStateFlow<Category?>(null)
+    private val searchQuery = MutableStateFlow("")
     private val shareEventFlow = MutableStateFlow<CsvExport?>(null)
 
     /** A CSV waiting to be handed to the share sheet. The screen clears it when done. */
@@ -92,30 +95,45 @@ class ExpenseListViewModel @Inject constructor(
         observeCategoryTotals()
     ) { rows, totals -> rows to totals }
 
+    /** The two things the user can narrow the month with, kept together for combine. */
+    private val filters = combine(categoryFilter, searchQuery) { category, query ->
+        category to query
+    }
+
     val uiState: StateFlow<ExpenseListUiState> = combine(
         month,
         observeMonthlyTotal(),
-        categoryFilter,
+        filters,
         observeBudgets(),
         errorFlow
-    ) { monthData, monthTotalMinor, category, budgets, error ->
+    ) { monthData, monthTotalMinor, activeFilters, budgets, error ->
         val (monthExpenses, categoryTotals) = monthData
-        val visible = when (category) {
+        val (category, query) = activeFilters
+        val categoryRows = when (category) {
             null -> monthExpenses
             else -> monthExpenses.filter { it.category == category }
         }
+        // The budget watches the whole category this month, so searching inside it
+        // never makes a budget look healthier than it is.
+        val categorySpentMinor = categoryRows.sumOf { it.amountMinor }
+        val visible = categoryRows.filter { it.matchesSearch(query) }
         val spentMinor = visible.sumOf { it.amountMinor }
         ExpenseListUiState(
             expenses = visible,
             selectedCategory = category,
-            summaryLabel = if (category == null) "Spent this month" else "${category.label} this month",
+            searchQuery = query,
+            summaryLabel = when {
+                category != null -> "${category.label} this month"
+                query.isNotBlank() -> "Matching this month"
+                else -> "Spent this month"
+            },
             // The unfiltered total comes from SQLite; a filtered one is the sum of the
             // rows already on screen, so the card and the list can never disagree.
             summaryTotalFormatted = MoneyFormatter.format(
-                if (category == null) monthTotalMinor else spentMinor
+                if (category == null && query.isBlank()) monthTotalMinor else spentMinor
             ),
             summaryExpenseCount = visible.size,
-            budget = category?.let { selected -> budgetState(budgets, selected, spentMinor) },
+            budget = category?.let { selected -> budgetState(budgets, selected, categorySpentMinor) },
             // The breakdown describes the whole month, so it steps aside while one
             // category is selected and the card already answers the question.
             breakdown = if (category == null) breakdownOf(categoryTotals) else emptyList(),
@@ -130,6 +148,10 @@ class ExpenseListViewModel @Inject constructor(
 
     fun selectCategory(category: Category?) {
         categoryFilter.value = category
+    }
+
+    fun updateSearchQuery(query: String) {
+        searchQuery.value = query
     }
 
     /** Pass null to remove the budget of the category the list is filtered to. */

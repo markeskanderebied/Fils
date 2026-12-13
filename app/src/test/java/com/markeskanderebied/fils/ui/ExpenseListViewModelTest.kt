@@ -464,4 +464,122 @@ class ExpenseListViewModelTest {
         assertNull(viewModel.shareEvent.value)
         collector.cancel()
     }
+
+    @Test
+    fun `searching narrows the list and the summary`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch with Sara", amountMinor = 12_500L))
+        viewModel.add(draft(title = "Taxi home", amountMinor = 3_000L, category = Category.TRANSPORT))
+        advanceUntilIdle()
+
+        viewModel.updateSearchQuery("lunch")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("lunch", state.searchQuery)
+        assertEquals("Lunch with Sara", state.expenses.single().title)
+        assertEquals("Matching this month", state.summaryLabel)
+        assertEquals("125.00 EGP", state.summaryTotalFormatted)
+        assertEquals(1, state.summaryExpenseCount)
+        collector.cancel()
+    }
+
+    @Test
+    fun `clearing the search brings the month back`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L))
+        viewModel.add(draft(title = "Taxi", amountMinor = 3_000L, category = Category.TRANSPORT))
+        advanceUntilIdle()
+
+        viewModel.updateSearchQuery("taxi")
+        advanceUntilIdle()
+        viewModel.updateSearchQuery("")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(2, state.expenses.size)
+        assertEquals("Spent this month", state.summaryLabel)
+        assertEquals("155.00 EGP", state.summaryTotalFormatted)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a search with no matches leaves an empty list and a zero summary`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L))
+        advanceUntilIdle()
+
+        viewModel.updateSearchQuery("pharmacy")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.expenses.isEmpty())
+        assertEquals("Matching this month", state.summaryLabel)
+        assertEquals("0.00 EGP", state.summaryTotalFormatted)
+        assertEquals(0, state.summaryExpenseCount)
+        collector.cancel()
+    }
+
+    @Test
+    fun `search and category filter compose`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        viewModel.add(draft(title = "Coffee", amountMinor = 2_500L, category = Category.FOOD))
+        viewModel.add(draft(title = "Taxi", amountMinor = 3_000L, category = Category.TRANSPORT))
+        advanceUntilIdle()
+
+        viewModel.selectCategory(Category.FOOD)
+        viewModel.updateSearchQuery("coffee")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Coffee", state.expenses.single().title)
+        assertEquals("Food this month", state.summaryLabel)
+        assertEquals("25.00 EGP", state.summaryTotalFormatted)
+        collector.cancel()
+    }
+
+    @Test
+    fun `the budget keeps watching the whole category while searching`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        viewModel.add(draft(title = "Coffee", amountMinor = 2_500L, category = Category.FOOD))
+        advanceUntilIdle()
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+        viewModel.saveBudget(50_000L)
+        advanceUntilIdle()
+
+        viewModel.updateSearchQuery("lunch")
+        advanceUntilIdle()
+
+        val budget = requireNotNull(viewModel.uiState.value.budget)
+        assertEquals("350.00 EGP", budget.remainingFormatted)
+        collector.cancel()
+    }
 }

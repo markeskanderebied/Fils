@@ -13,6 +13,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 - Delete an expense from its row.
 - The current month's total and expense count sit at the top of the list and follow every change.
 - Filter the month by category with the chips under the total. The card then shows that category's total and count, and All brings the whole month back.
+- Search the month by title or note from the box above the chips. It composes with the category filter, and the card switches to "Matching this month" so the number under it describes what you are looking at.
 - Above the list, a small bar chart splits the month by category: each category with its total and its share, biggest first. It steps aside while a category filter is on.
 - Set a monthly budget per category from that filtered card. The card grows a progress bar and tells you what is left of the budget, and turns red with the amount you are over once you pass it. Saving an empty amount removes the budget.
 - Export the month from the top bar: the app writes a CSV file and opens the share sheet with it attached, so it can go to mail, Drive or a spreadsheet.
@@ -64,6 +65,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **The screen shows one month.** The list and the card read the same half-open month window, so the rows you see and the total you see always describe the same set. Browsing other months arrives with the date filter on the roadmap.
 
+**Filtering happens in memory, on purpose.** The screen already holds the month's rows for the list and the chart, so the category filter and the search run over those rows. The card, the count, the chart and the list all read one list, so they cannot disagree about what is on screen. A search across all history would go to SQL instead.
+
 **The CSV is a formatter, not a screen.** `ExpenseCsv` turns a list of expenses into text and nothing else: ISO dates, amounts as plain decimals, and quotes around anything containing a comma, a quote or a newline. The screen only writes that text to the cache and shares it through a `FileProvider`, so the receiving app gets a real attachment.
 
 **The breakdown is a GROUP BY, not a loop over the list.** SQLite returns one row per category, biggest first, and the screen only turns those numbers into bars. The bars are plain Compose boxes filled to a fraction, so there is no chart dependency to carry.
@@ -86,6 +89,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
+- `ExpenseSearchTest` - the search matches titles and notes, ignores case and surrounding spaces, and a blank query matches everything
 - `ExpenseCsvTest` / `BuildMonthCsvUseCaseTest` - the CSV header, ordering, amount and date formats, quoting, and that only the requested month is exported
 - `DemoExpensesTest` / `SeedDemoDataTest` - seeded rows are valid, inside the month, never in the future, and a brand new database really gets them
 
@@ -102,4 +106,6 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - [x] Category breakdown for the current month
 - [x] Monthly budget per category with a progress bar
 - [x] CSV export
+- [x] Search the month
+- [ ] Date range on the list
 - [ ] Instrumented tests for the DAO

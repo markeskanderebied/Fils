@@ -24,6 +24,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,6 +93,14 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                 onSetBudget = { showBudgetDialog = true }
             )
             Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = viewModel::updateSearchQuery,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Search this month") },
+                singleLine = true
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             CategoryFilterRow(
                 selected = state.selectedCategory,
                 onSelect = viewModel::selectCategory
@@ -105,7 +114,10 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     CircularProgressIndicator()
                 }
 
-                state.expenses.isEmpty() -> EmptyState(category = state.selectedCategory)
+                state.expenses.isEmpty() -> EmptyState(
+                    category = state.selectedCategory,
+                    query = state.searchQuery
+                )
 
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -301,12 +313,16 @@ private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Uni
 }
 
 @Composable
-private fun EmptyState(category: Category?) {
-    val title = if (category == null) "Nothing logged this month yet" else "No ${category.label} expenses"
-    val hint = if (category == null) {
-        "Tap Add expense and the month total starts here."
-    } else {
-        "Tap All to see the rest of the month."
+private fun EmptyState(category: Category?, query: String) {
+    val title = when {
+        query.isNotBlank() -> "Nothing matches \"$query\""
+        category == null -> "Nothing logged this month yet"
+        else -> "No ${category.label} expenses"
+    }
+    val hint = when {
+        query.isNotBlank() -> "Try a different word, or clear the search."
+        category == null -> "Tap Add expense and the month total starts here."
+        else -> "Tap All to see the rest of the month."
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
