@@ -55,6 +55,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
     val context = LocalContext.current
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
+    var showRangeDialog by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = state.expenses.firstOrNull { it.id == editingId }
 
@@ -63,6 +64,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
             TopAppBar(
                 title = { Text("Fils") },
                 actions = {
+                    TextButton(onClick = { showRangeDialog = true }) { Text("Range") }
                     TextButton(onClick = viewModel::requestCsvExport) { Text("Export") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -89,7 +91,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                 totalFormatted = state.summaryTotalFormatted,
                 expenseCount = state.summaryExpenseCount,
                 budget = state.budget,
-                canSetBudget = state.selectedCategory != null,
+                canSetBudget = state.canSetBudget,
                 onSetBudget = { showBudgetDialog = true }
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -165,6 +167,22 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
             CsvSharing.share(context, export.fileName, export.content)
             viewModel.csvShared()
         }
+    }
+
+    if (showRangeDialog) {
+        DateRangeDialog(
+            startMillis = state.periodStartMillis,
+            endMillisExclusive = state.periodEndMillisExclusive,
+            onDismiss = { showRangeDialog = false },
+            onApply = { start, end ->
+                viewModel.setPeriod(start, end)
+                showRangeDialog = false
+            },
+            onUseCurrentMonth = {
+                viewModel.useCurrentMonth()
+                showRangeDialog = false
+            }
+        )
     }
 
     val budgetCategory = state.selectedCategory

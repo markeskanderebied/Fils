@@ -16,7 +16,8 @@ Built as a portfolio project, one real change at a time, with every push built a
 - Search the month by title or note from the box above the chips. It composes with the category filter, and the card switches to "Matching this month" so the number under it describes what you are looking at.
 - Above the list, a small bar chart splits the month by category: each category with its total and its share, biggest first. It steps aside while a category filter is on.
 - Set a monthly budget per category from that filtered card. The card grows a progress bar and tells you what is left of the budget, and turns red with the amount you are over once you pass it. Saving an empty amount removes the budget.
-- Export the month from the top bar: the app writes a CSV file and opens the share sheet with it attached, so it can go to mail, Drive or a spreadsheet.
+- Pick any window with Range in the top bar: the list, the card, the chart and the export all follow it, and Back to this month returns to the current month. Budgets are monthly, so they only show while the current month is on screen.
+- Export the period from the top bar: the app writes a CSV file and opens the share sheet with it attached, so it can go to mail, Drive or a spreadsheet.
 - The "Fils month total" widget shows the same total on the home screen.
 
 ## Try it
@@ -65,6 +66,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **The screen shows one month.** The list and the card read the same half-open month window, so the rows you see and the total you see always describe the same set. Browsing other months arrives with the date filter on the roadmap.
 
+**The window is a flow, not a field.** `period` is a `MutableStateFlow<MonthRange>`, and the rows, the total and the per-category totals are `flatMapLatest` over it. Picking another range swaps all three at once, so the list, the card and the chart can never describe different windows.
+
 **Filtering happens in memory, on purpose.** The screen already holds the month's rows for the list and the chart, so the category filter and the search run over those rows. The card, the count, the chart and the list all read one list, so they cannot disagree about what is on screen. A search across all history would go to SQL instead.
 
 **The CSV is a formatter, not a screen.** `ExpenseCsv` turns a list of expenses into text and nothing else: ISO dates, amounts as plain decimals, and quotes around anything containing a comma, a quote or a newline. The screen only writes that text to the cache and shares it through a `FileProvider`, so the receiving app gets a real attachment.
@@ -89,6 +92,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
+- `PeriodLabelsTest` - a window reads as two dates, and carries the year when it spans two
 - `ExpenseSearchTest` - the search matches titles and notes, ignores case and surrounding spaces, and a blank query matches everything
 - `ExpenseCsvTest` / `BuildMonthCsvUseCaseTest` - the CSV header, ordering, amount and date formats, quoting, and that only the requested month is exported
 - `DemoExpensesTest` / `SeedDemoDataTest` - seeded rows are valid, inside the month, never in the future, and a brand new database really gets them
@@ -107,5 +111,5 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - [x] Monthly budget per category with a progress bar
 - [x] CSV export
 - [x] Search the month
-- [ ] Date range on the list
+- [x] Date range on the list
 - [ ] Instrumented tests for the DAO

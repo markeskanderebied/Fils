@@ -4,6 +4,7 @@ import com.markeskanderebied.fils.core.ExpenseCsv
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.MonthBounds
+import com.markeskanderebied.fils.domain.model.MonthRange
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,6 +47,20 @@ class BuildMonthCsvUseCaseTest {
             .format(Date(MonthBounds.current().startMillis))
 
         assertEquals("fils-$expected.csv", useCase().fileName)
+    }
+
+    @Test
+    fun `a window that is not a whole month is named by its dates`() = runTest {
+        val range = MonthBounds.current()
+        val partial = MonthRange(
+            startMillis = range.startMillis,
+            endMillisExclusive = range.startMillis + 5L * 24L * 60L * 60L * 1000L
+        )
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val start = day.format(Date(partial.startMillis))
+        val end = day.format(Date(partial.endMillisExclusive - 1L))
+
+        assertEquals("fils-${start}_$end.csv", useCase(partial).fileName)
     }
 
     @Test

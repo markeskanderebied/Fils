@@ -5,6 +5,7 @@ import com.markeskanderebied.fils.domain.FakeExpenseRepository
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
+import com.markeskanderebied.fils.domain.model.MonthBounds
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
@@ -580,6 +581,122 @@ class ExpenseListViewModelTest {
 
         val budget = requireNotNull(viewModel.uiState.value.budget)
         assertEquals("350.00 EGP", budget.remainingFormatted)
+        collector.cancel()
+    }
+
+    @Test
+    fun `a custom range shows the rows of that window`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        val lastMonthMoment = MonthBounds.current().startMillis - 1L
+        repository.add(
+            Expense(
+                title = "Last month",
+                amountMinor = 50_000L,
+                category = Category.FOOD,
+                dateMillis = lastMonthMoment
+            )
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.expenses.isEmpty())
+
+        val range = MonthBounds.of(lastMonthMoment)
+        viewModel.setPeriod(range.startMillis, range.endMillisExclusive)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Last month", state.expenses.single().title)
+        assertEquals("500.00 EGP", state.summaryTotalFormatted)
+        assertEquals(range.startMillis, state.periodStartMillis)
+        assertEquals(range.endMillisExclusive, state.periodEndMillisExclusive)
+        assertTrue(state.summaryLabel != "Spent this month")
+        assertTrue(state.summaryLabel.startsWith("Spent "))
+        collector.cancel()
+    }
+
+    @Test
+    fun `going back to this month restores the month`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        val lastMonthMoment = MonthBounds.current().startMillis - 1L
+        val range = MonthBounds.of(lastMonthMoment)
+        viewModel.setPeriod(range.startMillis, range.endMillisExclusive)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.summaryLabel != "Spent this month")
+
+        viewModel.useCurrentMonth()
+        advanceUntilIdle()
+
+        assertEquals("Spent this month", viewModel.uiState.value.summaryLabel)
+        assertEquals(
+            MonthBounds.current().startMillis,
+            viewModel.uiState.value.periodStartMillis
+        )
+        collector.cancel()
+    }
+
+    @Test
+    fun `budgets only apply while the current month is on screen`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        advanceUntilIdle()
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+        viewModel.saveBudget(50_000L)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canSetBudget)
+        assertTrue(viewModel.uiState.value.budget != null)
+
+        val range = MonthBounds.of(MonthBounds.current().startMillis - 1L)
+        viewModel.setPeriod(range.startMillis, range.endMillisExclusive)
+        advanceUntilIdle()
+
+        assertTrue(!viewModel.uiState.value.canSetBudget)
+        assertNull(viewModel.uiState.value.budget)
+        collector.cancel()
+    }
+
+    @Test
+    fun `the export follows the range on screen`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        val lastMonthMoment = MonthBounds.current().startMillis - 1L
+        repository.add(
+            Expense(
+                title = "Last month",
+                amountMinor = 50_000L,
+                category = Category.FOOD,
+                dateMillis = lastMonthMoment
+            )
+        )
+        advanceUntilIdle()
+
+        val range = MonthBounds.of(lastMonthMoment)
+        viewModel.setPeriod(range.startMillis, range.endMillisExclusive)
+        advanceUntilIdle()
+
+        viewModel.requestCsvExport()
+        advanceUntilIdle()
+
+        val export = requireNotNull(viewModel.shareEvent.value)
+        assertTrue(export.content.contains("Last month"))
         collector.cancel()
     }
 }

@@ -3,11 +3,14 @@ package com.markeskanderebied.fils.ui.expenses
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.markeskanderebied.fils.core.MoneyFormatter
+import com.markeskanderebied.fils.core.PeriodLabels
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.CsvExport
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
+import com.markeskanderebied.fils.domain.model.MonthBounds
+import com.markeskanderebied.fils.domain.model.MonthRange
 import com.markeskanderebied.fils.domain.model.MonthlyBudget
 import com.markeskanderebied.fils.domain.model.matchesSearch
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
@@ -24,11 +27,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -41,7 +46,7 @@ data class BudgetUiState(
     val isOverBudget: Boolean
 )
 
-/** One bar of the month breakdown. */
+/** One bar of the period breakdown. */
 data class CategoryBreakdownItem(
     val category: Category,
     val totalFormatted: String,
@@ -50,20 +55,33 @@ data class CategoryBreakdownItem(
 )
 
 data class ExpenseListUiState(
-    /** The current month's expenses, after the category filter and the search. */
+    /** The period's expenses, after the category filter and the search. */
     val expenses: List<Expense> = emptyList(),
     val selectedCategory: Category? = null,
     val searchQuery: String = "",
+    /** The window the list is showing. Defaults to the current month. */
+    val periodStartMillis: Long = MonthBounds.current().startMillis,
+    val periodEndMillisExclusive: Long = MonthBounds.current().endMillisExclusive,
     val summaryLabel: String = "Spent this month",
     val summaryTotalFormatted: String = MoneyFormatter.format(0L),
     val summaryExpenseCount: Int = 0,
     val budget: BudgetUiState? = null,
-    /** How the month splits across categories, biggest first. Empty while filtering. */
+    /** Budgets are monthly, so they only apply while the current month is on screen. */
+    val canSetBudget: Boolean = false,
+    /** How the period splits across categories, biggest first. Empty while filtering. */
     val breakdown: List<CategoryBreakdownItem> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null
 )
 
+/** The rows of one window and its per-category totals, read together. */
+private data class PeriodSnapshot(
+    val range: MonthRange,
+    val expenses: List<Expense>,
+    val totals: List<CategoryTotal>
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ExpenseListViewModel @Inject constructor(
     observeExpenses: ObserveExpensesUseCase,
@@ -81,40 +99,53 @@ class ExpenseListViewModel @Inject constructor(
     private val errorFlow = MutableStateFlow<String?>(null)
     private val categoryFilter = MutableStateFlow<Category?>(null)
     private val searchQuery = MutableStateFlow("")
+
+    /** The window on screen: the current month until the user picks another one. */
+    private val period = MutableStateFlow(MonthBounds.current())
+
     private val shareEventFlow = MutableStateFlow<CsvExport?>(null)
 
     /** A CSV waiting to be handed to the share sheet. The screen clears it when done. */
     val shareEvent: StateFlow<CsvExport?> = shareEventFlow.asStateFlow()
 
     /**
-     * The month's rows and its per-category totals travel together, so the list and the
-     * breakdown always describe the same month.
+     * The rows of the chosen window and its per-category totals travel together, so the
+     * list and the breakdown always describe the same period.
      */
-    private val month = combine(
-        observeExpenses(),
-        observeCategoryTotals()
-    ) { rows, totals -> rows to totals }
+    private val periodData = period.flatMapLatest { range ->
+        combine(
+            observeExpenses(range),
+            observeCategoryTotals(range)
+        ) { rows, totals -> PeriodSnapshot(range, rows, totals) }
+    }
 
-    /** The two things the user can narrow the month with, kept together for combine. */
+    private val periodTotal = period.flatMapLatest { range -> observeMonthlyTotal(range) }
+
+    /** The two things the user can narrow the period with, kept together for combine. */
     private val filters = combine(categoryFilter, searchQuery) { category, query ->
         category to query
     }
 
     val uiState: StateFlow<ExpenseListUiState> = combine(
-        month,
-        observeMonthlyTotal(),
+        periodData,
+        periodTotal,
         filters,
         observeBudgets(),
         errorFlow
-    ) { monthData, monthTotalMinor, activeFilters, budgets, error ->
-        val (monthExpenses, categoryTotals) = monthData
+    ) { snapshot, periodTotalMinor, activeFilters, budgets, error ->
         val (category, query) = activeFilters
-        val categoryRows = when (category) {
-            null -> monthExpenses
-            else -> monthExpenses.filter { it.category == category }
+        val isCurrentMonth = snapshot.range == MonthBounds.current()
+        val periodLabel = if (isCurrentMonth) {
+            "this month"
+        } else {
+            PeriodLabels.format(snapshot.range.startMillis, snapshot.range.endMillisExclusive)
         }
-        // The budget watches the whole category this month, so searching inside it
-        // never makes a budget look healthier than it is.
+        val categoryRows = when (category) {
+            null -> snapshot.expenses
+            else -> snapshot.expenses.filter { it.category == category }
+        }
+        // The budget watches the whole category in the current month, so searching
+        // inside it never makes a budget look healthier than it is.
         val categorySpentMinor = categoryRows.sumOf { it.amountMinor }
         val visible = categoryRows.filter { it.matchesSearch(query) }
         val spentMinor = visible.sumOf { it.amountMinor }
@@ -122,21 +153,28 @@ class ExpenseListViewModel @Inject constructor(
             expenses = visible,
             selectedCategory = category,
             searchQuery = query,
+            periodStartMillis = snapshot.range.startMillis,
+            periodEndMillisExclusive = snapshot.range.endMillisExclusive,
             summaryLabel = when {
-                category != null -> "${category.label} this month"
-                query.isNotBlank() -> "Matching this month"
-                else -> "Spent this month"
+                category != null -> "${category.label} $periodLabel"
+                query.isNotBlank() -> "Matching $periodLabel"
+                else -> "Spent $periodLabel"
             },
             // The unfiltered total comes from SQLite; a filtered one is the sum of the
             // rows already on screen, so the card and the list can never disagree.
             summaryTotalFormatted = MoneyFormatter.format(
-                if (category == null && query.isBlank()) monthTotalMinor else spentMinor
+                if (category == null && query.isBlank()) periodTotalMinor else spentMinor
             ),
             summaryExpenseCount = visible.size,
-            budget = category?.let { selected -> budgetState(budgets, selected, categorySpentMinor) },
-            // The breakdown describes the whole month, so it steps aside while one
+            budget = if (isCurrentMonth && category != null) {
+                budgetState(budgets, category, categorySpentMinor)
+            } else {
+                null
+            },
+            canSetBudget = isCurrentMonth && category != null,
+            // The breakdown describes the whole period, so it steps aside while one
             // category is selected and the card already answers the question.
-            breakdown = if (category == null) breakdownOf(categoryTotals) else emptyList(),
+            breakdown = if (category == null) breakdownOf(snapshot.totals) else emptyList(),
             isLoading = false,
             error = error
         )
@@ -152,6 +190,16 @@ class ExpenseListViewModel @Inject constructor(
 
     fun updateSearchQuery(query: String) {
         searchQuery.value = query
+    }
+
+    /** Shows another window. The end is exclusive, so it is the day after the last day. */
+    fun setPeriod(startMillis: Long, endMillisExclusive: Long) {
+        if (endMillisExclusive <= startMillis) return
+        period.value = MonthRange(startMillis, endMillisExclusive)
+    }
+
+    fun useCurrentMonth() {
+        period.value = MonthBounds.current()
     }
 
     /** Pass null to remove the budget of the category the list is filtered to. */
@@ -178,7 +226,7 @@ class ExpenseListViewModel @Inject constructor(
 
     fun requestCsvExport() {
         viewModelScope.launch {
-            runCatching { buildMonthCsvUseCase() }
+            runCatching { buildMonthCsvUseCase(period.value) }
                 .onSuccess { export -> shareEventFlow.value = export }
                 .onFailure { failure ->
                     errorFlow.value = failure.message ?: "Could not build the CSV"
@@ -220,10 +268,10 @@ class ExpenseListViewModel @Inject constructor(
     }
 
     private fun breakdownOf(totals: List<CategoryTotal>): List<CategoryBreakdownItem> {
-        val monthTotalMinor = totals.sumOf { it.totalMinor }
-        if (monthTotalMinor <= 0L) return emptyList()
+        val periodTotalMinor = totals.sumOf { it.totalMinor }
+        if (periodTotalMinor <= 0L) return emptyList()
         return totals.map { total ->
-            val share = total.totalMinor.toFloat() / monthTotalMinor
+            val share = total.totalMinor.toFloat() / periodTotalMinor
             CategoryBreakdownItem(
                 category = total.category,
                 totalFormatted = MoneyFormatter.format(total.totalMinor),
