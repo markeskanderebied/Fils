@@ -18,7 +18,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 - Set a monthly budget per category from that filtered card. The card grows a progress bar and tells you what is left of the budget, and turns red with the amount you are over once you pass it. Saving an empty amount removes the budget.
 - Pick any window with Range in the top bar: the list, the card, the chart and the export all follow it, and Back to this month returns to the current month. Budgets are monthly, so they only show while the current month is on screen.
 - Export the period from the top bar: the app writes a CSV file and opens the share sheet with it attached, so it can go to mail, Drive or a spreadsheet.
-- The "Fils month total" widget shows the same total on the home screen.
+- The home-screen widget shows the month total and the category that took the biggest bite, so the home screen answers "how much, and on what" without opening the app.
 
 ## Try it
 
@@ -92,6 +92,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
+- `WidgetSummaryTest` - the widget's total and top category, including an empty month
 - `PeriodLabelsTest` - a window reads as two dates, and carries the year when it spans two
 - `ExpenseSearchTest` - the search matches titles and notes, ignores case and surrounding spaces, and a blank query matches everything
 - `ExpenseCsvTest` / `BuildMonthCsvUseCaseTest` - the CSV header, ordering, amount and date formats, quoting, and that only the requested month is exported
@@ -112,4 +113,5 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - [x] CSV export
 - [x] Search the month
 - [x] Date range on the list
+- [x] Widget shows the top category
 - [ ] Instrumented tests for the DAO

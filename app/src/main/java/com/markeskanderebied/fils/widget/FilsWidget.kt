@@ -20,7 +20,6 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.MonthBounds
 import dagger.hilt.android.EntryPointAccessors
 
@@ -29,18 +28,20 @@ class FilsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val entryPoint = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
         val range = MonthBounds.current()
-        val totalFlow = entryPoint.expenseRepository()
-            .observeTotal(range.startMillis, range.endMillisExclusive)
+        val repository = entryPoint.expenseRepository()
+        val totalFlow = repository.observeTotal(range.startMillis, range.endMillisExclusive)
+        val totalsFlow = repository.observeCategoryTotals(range.startMillis, range.endMillisExclusive)
 
         provideContent {
             val totalMinor by totalFlow.collectAsState(initial = 0L)
-            WidgetContent(totalFormatted = MoneyFormatter.format(totalMinor))
+            val totals by totalsFlow.collectAsState(initial = emptyList())
+            WidgetContent(summary = WidgetSummary.of(totalMinor, totals))
         }
     }
 }
 
 @Composable
-private fun WidgetContent(totalFormatted: String) {
+private fun WidgetContent(summary: WidgetSummary) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -56,12 +57,21 @@ private fun WidgetContent(totalFormatted: String) {
             )
         )
         Text(
-            text = totalFormatted,
+            text = summary.totalFormatted,
             style = TextStyle(
                 color = ColorProvider(Color(0xFFF6F3EC)),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
         )
+        summary.topCategoryLine?.let { line ->
+            Text(
+                text = line,
+                style = TextStyle(
+                    color = ColorProvider(Color(0xFF9FD5C1)),
+                    fontSize = 11.sp
+                )
+            )
+        }
     }
 }
