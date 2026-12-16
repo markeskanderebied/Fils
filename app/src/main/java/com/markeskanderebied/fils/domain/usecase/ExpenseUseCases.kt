@@ -55,6 +55,14 @@ class DeleteExpenseUseCase @Inject constructor(
     suspend operator fun invoke(id: Long) = repository.delete(id)
 }
 
+class RestoreExpenseUseCase @Inject constructor(
+    private val repository: ExpenseRepository
+) {
+    /** Puts a deleted expense back exactly as it was, id and all. */
+    suspend operator fun invoke(expense: Expense): Result<Long> =
+        runCatching { repository.add(expense) }
+}
+
 /**
  * The rules a draft has to pass before it is written, shared by add and edit so the
  * two paths can never disagree about what a usable expense looks like.

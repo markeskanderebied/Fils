@@ -26,6 +26,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -34,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,14 +57,19 @@ import com.markeskanderebied.fils.domain.model.Expense
 fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val share by viewModel.shareEvent.collectAsStateWithLifecycle()
+    val undo by viewModel.undoEvent.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showRangeDialog by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = state.expenses.firstOrNull { it.id == editingId }
+    val deleting = state.expenses.firstOrNull { it.id == deletingId }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Fils") },
@@ -133,7 +143,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                         ExpenseRow(
                             expense = expense,
                             onEdit = { editingId = expense.id },
-                            onDelete = { viewModel.delete(expense) }
+                            onDelete = { deletingId = expense.id }
                         )
                     }
                 }
@@ -167,6 +177,41 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
             CsvSharing.share(context, export.fileName, export.content)
             viewModel.csvShared()
         }
+    }
+
+    LaunchedEffect(undo) {
+        val deleted = undo ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = "${deleted.title} deleted",
+            actionLabel = "Undo",
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoDelete()
+        } else {
+            viewModel.clearUndo()
+        }
+    }
+
+    if (deleting != null) {
+        AlertDialog(
+            onDismissRequest = { deletingId = null },
+            title = { Text("Delete this expense?") },
+            text = { Text("${deleting.title} will be removed. You can undo straight after.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.delete(deleting)
+                        deletingId = null
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingId = null }) { Text("Keep") }
+            }
+        )
     }
 
     if (showRangeDialog) {

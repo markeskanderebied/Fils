@@ -10,7 +10,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 
 - Add an expense with a name, an amount in EGP and a category.
 - Tap any row to edit it. The dialog opens prefilled, keeps the original date, and saves over the same row.
-- Delete an expense from its row.
+- Delete an expense from its row, behind a confirmation, and Undo on the snackbar puts it back exactly as it was.
 - The current month's total and expense count sit at the top of the list and follow every change.
 - Filter the month by category with the chips under the total. The card then shows that category's total and count, and All brings the whole month back.
 - Search the month by title or note from the box above the chips. It composes with the category filter, and the card switches to "Matching this month" so the number under it describes what you are looking at.
@@ -92,6 +92,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
+- `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month
 - `PeriodLabelsTest` - a window reads as two dates, and carries the year when it spans two
 - `ExpenseSearchTest` - the search matches titles and notes, ignores case and surrounding spaces, and a blank query matches everything
@@ -114,4 +115,5 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - [x] Search the month
 - [x] Date range on the list
 - [x] Widget shows the top category
+- [x] Confirm and undo for delete
 - [ ] Instrumented tests for the DAO

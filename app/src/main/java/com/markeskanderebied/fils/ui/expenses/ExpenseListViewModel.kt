@@ -21,6 +21,7 @@ import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
+import com.markeskanderebied.fils.domain.usecase.RestoreExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.SetBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.UpdateExpenseUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -93,7 +94,8 @@ class ExpenseListViewModel @Inject constructor(
     private val deleteExpenseUseCase: DeleteExpenseUseCase,
     private val setBudgetUseCase: SetBudgetUseCase,
     private val clearBudgetUseCase: ClearBudgetUseCase,
-    private val buildMonthCsvUseCase: BuildMonthCsvUseCase
+    private val buildMonthCsvUseCase: BuildMonthCsvUseCase,
+    private val restoreExpenseUseCase: RestoreExpenseUseCase
 ) : ViewModel() {
 
     private val errorFlow = MutableStateFlow<String?>(null)
@@ -104,9 +106,13 @@ class ExpenseListViewModel @Inject constructor(
     private val period = MutableStateFlow(MonthBounds.current())
 
     private val shareEventFlow = MutableStateFlow<CsvExport?>(null)
+    private val undoFlow = MutableStateFlow<Expense?>(null)
 
     /** A CSV waiting to be handed to the share sheet. The screen clears it when done. */
     val shareEvent: StateFlow<CsvExport?> = shareEventFlow.asStateFlow()
+
+    /** The expense just deleted, while the screen still offers to bring it back. */
+    val undoEvent: StateFlow<Expense?> = undoFlow.asStateFlow()
 
     /**
      * The rows of the chosen window and its per-category totals travel together, so the
@@ -221,7 +227,22 @@ class ExpenseListViewModel @Inject constructor(
         submit("Could not update that expense") { updateExpenseUseCase(expense.id, draft) }
 
     fun delete(expense: Expense) {
-        viewModelScope.launch { deleteExpenseUseCase(expense.id) }
+        viewModelScope.launch {
+            deleteExpenseUseCase(expense.id)
+            undoFlow.value = expense
+        }
+    }
+
+    /** Puts the expense that was just deleted back, exactly as it was. */
+    fun undoDelete() {
+        val expense = undoFlow.value ?: return
+        undoFlow.value = null
+        submit("Could not bring that expense back") { restoreExpenseUseCase(expense) }
+    }
+
+    /** The screen calls this when the offer to undo has gone away. */
+    fun clearUndo() {
+        undoFlow.value = null
     }
 
     fun requestCsvExport() {

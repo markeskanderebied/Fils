@@ -14,6 +14,7 @@ import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
+import com.markeskanderebied.fils.domain.usecase.RestoreExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.SetBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.UpdateExpenseUseCase
 import com.markeskanderebied.fils.ui.expenses.ExpenseListViewModel
@@ -47,7 +48,8 @@ class ExpenseListViewModelTest {
         deleteExpenseUseCase = DeleteExpenseUseCase(repository),
         setBudgetUseCase = SetBudgetUseCase(budgetRepository),
         clearBudgetUseCase = ClearBudgetUseCase(budgetRepository),
-        buildMonthCsvUseCase = BuildMonthCsvUseCase(repository)
+        buildMonthCsvUseCase = BuildMonthCsvUseCase(repository),
+        restoreExpenseUseCase = RestoreExpenseUseCase(repository)
     )
 
     private fun draft(
@@ -697,6 +699,56 @@ class ExpenseListViewModelTest {
 
         val export = requireNotNull(viewModel.shareEvent.value)
         assertTrue(export.content.contains("Last month"))
+        collector.cancel()
+    }
+
+    @Test
+    fun `deleting offers an undo that brings the expense back`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L))
+        advanceUntilIdle()
+        val saved = viewModel.uiState.value.expenses.single()
+
+        viewModel.delete(saved)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.expenses.isEmpty())
+        assertEquals(saved.id, requireNotNull(viewModel.undoEvent.value).id)
+
+        viewModel.undoDelete()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Lunch", state.expenses.single().title)
+        assertEquals("125.00 EGP", state.summaryTotalFormatted)
+        assertNull(viewModel.undoEvent.value)
+        collector.cancel()
+    }
+
+    @Test
+    fun `letting the undo offer go leaves the expense deleted`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L))
+        advanceUntilIdle()
+        val saved = viewModel.uiState.value.expenses.single()
+
+        viewModel.delete(saved)
+        advanceUntilIdle()
+        viewModel.clearUndo()
+        advanceUntilIdle()
+
+        assertNull(viewModel.undoEvent.value)
+        assertTrue(viewModel.uiState.value.expenses.isEmpty())
+        assertEquals("0.00 EGP", viewModel.uiState.value.summaryTotalFormatted)
         collector.cancel()
     }
 }
