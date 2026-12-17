@@ -43,6 +43,11 @@ class PeriodLabelsTest {
     }
 
     @Test
+    fun `a month reads as its name and year`() {
+        assertEquals("December 2026", PeriodLabels.month(millisOf(2026, Calendar.DECEMBER, 14), utc))
+    }
+
+    @Test
     fun `a window across two years carries the year`() {
         assertEquals(
             "28 Dec 2026 - 3 Jan 2027",

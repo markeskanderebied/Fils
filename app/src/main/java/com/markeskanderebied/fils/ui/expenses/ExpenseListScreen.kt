@@ -96,6 +96,12 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
+            PeriodBar(
+                title = state.periodTitle,
+                canGoForward = state.canGoForward,
+                onPrevious = viewModel::previousMonth,
+                onNext = viewModel::nextMonth
+            )
             MonthSummaryCard(
                 label = state.summaryLabel,
                 totalFormatted = state.summaryTotalFormatted,
@@ -252,6 +258,28 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
             },
             text = { Text(error) }
         )
+    }
+}
+
+@Composable
+private fun PeriodBar(
+    title: String,
+    canGoForward: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(onClick = onPrevious) { Text("Prev") }
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium
+        )
+        TextButton(onClick = onNext, enabled = canGoForward) { Text("Next") }
     }
 }
 

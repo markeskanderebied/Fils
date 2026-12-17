@@ -63,6 +63,10 @@ data class ExpenseListUiState(
     /** The window the list is showing. Defaults to the current month. */
     val periodStartMillis: Long = MonthBounds.current().startMillis,
     val periodEndMillisExclusive: Long = MonthBounds.current().endMillisExclusive,
+    /** Title for the period bar: a month name, or both dates for a custom window. */
+    val periodTitle: String = "This month",
+    /** False once the window has reached the current month, so the app never shows the future. */
+    val canGoForward: Boolean = false,
     val summaryLabel: String = "Spent this month",
     val summaryTotalFormatted: String = MoneyFormatter.format(0L),
     val summaryExpenseCount: Int = 0,
@@ -140,11 +144,18 @@ class ExpenseListViewModel @Inject constructor(
         errorFlow
     ) { snapshot, periodTotalMinor, activeFilters, budgets, error ->
         val (category, query) = activeFilters
-        val isCurrentMonth = snapshot.range == MonthBounds.current()
+        val currentMonth = MonthBounds.current()
+        val isCurrentMonth = snapshot.range == currentMonth
         val periodLabel = if (isCurrentMonth) {
             "this month"
         } else {
             PeriodLabels.format(snapshot.range.startMillis, snapshot.range.endMillisExclusive)
+        }
+        val windowMonthStart = MonthBounds.of(snapshot.range.startMillis)
+        val periodTitle = if (windowMonthStart == snapshot.range) {
+            PeriodLabels.month(snapshot.range.startMillis)
+        } else {
+            periodLabel
         }
         val categoryRows = when (category) {
             null -> snapshot.expenses
@@ -161,6 +172,8 @@ class ExpenseListViewModel @Inject constructor(
             searchQuery = query,
             periodStartMillis = snapshot.range.startMillis,
             periodEndMillisExclusive = snapshot.range.endMillisExclusive,
+            periodTitle = periodTitle,
+            canGoForward = windowMonthStart.startMillis < currentMonth.startMillis,
             summaryLabel = when {
                 category != null -> "${category.label} $periodLabel"
                 query.isNotBlank() -> "Matching $periodLabel"
@@ -206,6 +219,20 @@ class ExpenseListViewModel @Inject constructor(
 
     fun useCurrentMonth() {
         period.value = MonthBounds.current()
+    }
+
+    /** Steps back one calendar month, which also leaves a custom window behind. */
+    fun previousMonth() {
+        val windowMonthStart = MonthBounds.of(period.value.startMillis)
+        period.value = MonthBounds.of(windowMonthStart.startMillis - 1L)
+    }
+
+    /** Steps forward one calendar month, never past the current one. */
+    fun nextMonth() {
+        val windowMonthStart = MonthBounds.of(period.value.startMillis)
+        val next = MonthBounds.of(windowMonthStart.endMillisExclusive)
+        if (next.startMillis > MonthBounds.current().startMillis) return
+        period.value = next
     }
 
     /** Pass null to remove the budget of the category the list is filtered to. */

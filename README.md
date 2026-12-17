@@ -11,6 +11,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 - Add an expense with a name, an amount in EGP and a category.
 - Tap any row to edit it. The dialog opens prefilled, keeps the original date, and saves over the same row.
 - Delete an expense from its row, behind a confirmation, and Undo on the snackbar puts it back exactly as it was.
+- Step through months with Prev and Next above the card. Next stops at the current month, and the budget line only appears on the current month, because budgets are monthly.
 - The current month's total and expense count sit at the top of the list and follow every change.
 - Filter the month by category with the chips under the total. The card then shows that category's total and count, and All brings the whole month back.
 - Search the month by title or note from the box above the chips. It composes with the category filter, and the card switches to "Matching this month" so the number under it describes what you are looking at.
@@ -94,7 +95,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month
-- `PeriodLabelsTest` - a window reads as two dates, and carries the year when it spans two
+- `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
 - `ExpenseSearchTest` - the search matches titles and notes, ignores case and surrounding spaces, and a blank query matches everything
 - `ExpenseCsvTest` / `BuildMonthCsvUseCaseTest` - the CSV header, ordering, amount and date formats, quoting, and that only the requested month is exported
 - `DemoExpensesTest` / `SeedDemoDataTest` - seeded rows are valid, inside the month, never in the future, and a brand new database really gets them
@@ -116,4 +117,5 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - [x] Date range on the list
 - [x] Widget shows the top category
 - [x] Confirm and undo for delete
+- [x] Month-by-month navigation
 - [ ] Instrumented tests for the DAO

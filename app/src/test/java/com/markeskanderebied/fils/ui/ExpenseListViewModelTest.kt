@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.ui
 
+import com.markeskanderebied.fils.core.PeriodLabels
 import com.markeskanderebied.fils.domain.FakeBudgetRepository
 import com.markeskanderebied.fils.domain.FakeExpenseRepository
 import com.markeskanderebied.fils.domain.model.Category
@@ -749,6 +750,89 @@ class ExpenseListViewModelTest {
         assertNull(viewModel.undoEvent.value)
         assertTrue(viewModel.uiState.value.expenses.isEmpty())
         assertEquals("0.00 EGP", viewModel.uiState.value.summaryTotalFormatted)
+        collector.cancel()
+    }
+
+    @Test
+    fun `the arrows walk back a month and forward again`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        val thisMonth = MonthBounds.current()
+        val previousMonth = MonthBounds.of(thisMonth.startMillis - 1L)
+        repository.add(
+            Expense(
+                title = "Last month",
+                amountMinor = 50_000L,
+                category = Category.FOOD,
+                dateMillis = previousMonth.startMillis + 1_000L
+            )
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.expenses.isEmpty())
+        assertTrue(!viewModel.uiState.value.canGoForward)
+        assertEquals(
+            PeriodLabels.month(thisMonth.startMillis),
+            viewModel.uiState.value.periodTitle
+        )
+
+        viewModel.previousMonth()
+        advanceUntilIdle()
+
+        var state = viewModel.uiState.value
+        assertEquals("Last month", state.expenses.single().title)
+        assertEquals(PeriodLabels.month(previousMonth.startMillis), state.periodTitle)
+        assertTrue(state.canGoForward)
+
+        viewModel.nextMonth()
+        advanceUntilIdle()
+
+        state = viewModel.uiState.value
+        assertTrue(state.expenses.isEmpty())
+        assertEquals(PeriodLabels.month(thisMonth.startMillis), state.periodTitle)
+        assertTrue(!state.canGoForward)
+
+        viewModel.nextMonth()
+        advanceUntilIdle()
+        assertEquals(
+            PeriodLabels.month(thisMonth.startMillis),
+            viewModel.uiState.value.periodTitle
+        )
+        collector.cancel()
+    }
+
+    @Test
+    fun `the budget card comes and goes as the month changes`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L, category = Category.FOOD))
+        advanceUntilIdle()
+        viewModel.selectCategory(Category.FOOD)
+        advanceUntilIdle()
+        viewModel.saveBudget(50_000L)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canSetBudget)
+        assertTrue(viewModel.uiState.value.budget != null)
+
+        viewModel.previousMonth()
+        advanceUntilIdle()
+        assertTrue(!viewModel.uiState.value.canSetBudget)
+        assertNull(viewModel.uiState.value.budget)
+
+        viewModel.nextMonth()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canSetBudget)
+        assertEquals(
+            "375.00 EGP",
+            requireNotNull(viewModel.uiState.value.budget).remainingFormatted
+        )
         collector.cancel()
     }
 }

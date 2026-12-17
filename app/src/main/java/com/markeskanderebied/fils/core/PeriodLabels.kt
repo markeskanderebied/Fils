@@ -27,4 +27,10 @@ object PeriodLabels {
         val format = SimpleDateFormat(pattern, Locale.US).apply { this.timeZone = timeZone }
         return "${format.format(Date(first.timeInMillis))} - ${format.format(Date(last.timeInMillis))}"
     }
+
+    /** The month a moment falls in, for the title above the list: "December 2026". */
+    fun month(epochMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): String =
+        SimpleDateFormat("MMMM yyyy", Locale.US)
+            .apply { this.timeZone = timeZone }
+            .format(Date(epochMillis))
 }
