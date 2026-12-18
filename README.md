@@ -93,6 +93,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
+- `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
@@ -102,7 +103,12 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 ## CI
 
-`.github/workflows/android.yml` runs `assembleDebug` and `testDebugUnitTest` on every push to `main` and on pull requests. The badge at the top is that workflow.
+`.github/workflows/android.yml` has two jobs, both on every push to `main` and on pull requests:
+
+- **Build and test** runs `assembleDebug` and `testDebugUnitTest`. It is the fast job and it gates the push.
+- **Instrumented tests on an emulator** boots an API 34 emulator and runs `connectedDebugAndroidTest`, which is where the DAO tests run against real SQLite on Android itself.
+
+The badge at the top is that workflow.
 
 ## Roadmap
 
@@ -118,4 +124,4 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - [x] Widget shows the top category
 - [x] Confirm and undo for delete
 - [x] Month-by-month navigation
-- [ ] Instrumented tests for the DAO
+- [x] Instrumented tests for the DAO
