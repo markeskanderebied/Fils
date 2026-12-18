@@ -19,6 +19,9 @@ import org.junit.runner.RunWith
  * The DAO on Android itself, against real SQLite. The Robolectric tests cover the
  * same ground on the JVM; this one proves the queries on a device or emulator, where
  * the SQLite build and the generated Room code are the ones users run.
+ *
+ * The method names are plain camelCase on purpose: a Kotlin name in backticks becomes
+ * part of the generated class names, and D8 refuses spaces in those below DEX 040.
  */
 @RunWith(AndroidJUnit4::class)
 class ExpenseDaoInstrumentedTest {
@@ -54,7 +57,7 @@ class ExpenseDaoInstrumentedTest {
     }
 
     @Test
-    fun `the window query keeps only the rows inside it`() = runBlocking {
+    fun windowQueryKeepsOnlyTheRowsInsideIt() = runBlocking {
         insert("Before", 900L, 500_000L)
         insert("Inside", 1_500L, 1_500_000L)
         insert("After", 700L, 2_500_000L)
@@ -69,7 +72,7 @@ class ExpenseDaoInstrumentedTest {
     }
 
     @Test
-    fun `the category totals are grouped and ordered`() = runBlocking {
+    fun categoryTotalsAreGroupedAndOrdered() = runBlocking {
         insert("Lunch", 5_000L, 1_500_000L, category = "FOOD")
         insert("Coffee", 2_500L, 1_600_000L, category = "FOOD")
         insert("Taxi", 9_000L, 1_700_000L, category = "TRANSPORT")
@@ -81,7 +84,7 @@ class ExpenseDaoInstrumentedTest {
     }
 
     @Test
-    fun `update and delete reach the stored row`() = runBlocking {
+    fun updateAndDeleteReachTheStoredRow() = runBlocking {
         val dao = database.expenseDao()
         val id = insert("Coffee", 4_500L, 1_500_000L)
         val stored = dao.observeBetween(0L, Long.MAX_VALUE).first().single()
@@ -96,7 +99,7 @@ class ExpenseDaoInstrumentedTest {
     }
 
     @Test
-    fun `a budget upserts over the same category`() = runBlocking {
+    fun budgetUpsertsOverTheSameCategory() = runBlocking {
         val dao = database.budgetDao()
         dao.upsert(BudgetEntity(category = "FOOD", amountMinor = 50_000L))
         dao.upsert(BudgetEntity(category = "FOOD", amountMinor = 75_000L))
