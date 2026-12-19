@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,11 +73,15 @@ class ScreenshotTest {
             resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, details)
         ) { "could not register $name in the gallery" }
 
-        resolver.openOutputStream(uri).use { stream ->
-            assertTrue("could not capture $name", device.takeScreenshot(requireNotNull(stream)))
-        }
+        // UiAutomator writes to a file, so shoot into the app's cache first and then
+        // copy the bytes into the gallery entry.
+        val scratch = File(instrumentation.targetContext.cacheDir, name)
+        assertTrue("could not capture $name", device.takeScreenshot(scratch))
+        assertTrue("$name should not be empty", scratch.length() > 0L)
 
-        val written = resolver.openInputStream(uri).use { it?.readBytes() ?: ByteArray(0) }
-        assertTrue("$name should not be empty", written.isNotEmpty())
+        resolver.openOutputStream(uri).use { stream ->
+            scratch.inputStream().use { it.copyTo(requireNotNull(stream)) }
+        }
+        scratch.delete()
     }
 }
