@@ -14,8 +14,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Walks the app on the emulator and leaves screenshots in the app's external files
- * directory, where the CI job pulls them from and uploads them as an artifact. The
+ * Walks the app on the emulator and leaves screenshots in the app's own files
+ * directory, where the CI job pulls them out with `run-as` and uploads them as an
+ * artifact. Shared storage is off limits to adb on modern Android (scoped storage),
+ * and the app's private directory is the one place the pull can reach. The
  * assertions are about the app rendering, so a blank or missing screen fails the job
  * instead of quietly producing an empty artifact.
  */
@@ -28,7 +30,7 @@ class ScreenshotTest {
     @Test
     fun captureTheMonthAndTheAddDialog() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val outputDir = requireNotNull(context.getExternalFilesDir(null))
+        val outputDir = File(context.filesDir, "screenshots")
         outputDir.mkdirs()
 
         context.startActivity(
