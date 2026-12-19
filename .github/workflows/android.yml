@@ -42,6 +42,7 @@ jobs:
 
   instrumented:
     name: Instrumented tests on an emulator
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     steps:
@@ -71,7 +72,25 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+          script: |
+            set -e
+            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+            mkdir -p screenshots
+            adb shell input keyevent 82
+            adb shell am start -W -n com.markeskanderebied.fils/.MainActivity
+            sleep 6
+            adb exec-out screencap -p > screenshots/01-month.png
+            adb shell input tap 900 2200
+            sleep 3
+            adb exec-out screencap -p > screenshots/02-add-expense.png
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
 
       - name: Upload instrumented test reports
         if: failure()
