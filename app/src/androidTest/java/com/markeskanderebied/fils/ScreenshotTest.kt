@@ -1,25 +1,28 @@
 package com.markeskanderebied.fils
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Walks the app on the emulator and leaves screenshots in the app's own files
- * directory, where the CI job pulls them out with `run-as` and uploads them as an
- * artifact. Shared storage is off limits to adb on modern Android (scoped storage),
- * and the app's private directory is the one place the pull can reach. The
- * assertions are about the app rendering, so a blank or missing screen fails the job
- * instead of quietly producing an empty artifact.
+ * Walks the app on the emulator and leaves screenshots in the gallery, under
+ * Pictures/Fils, where the CI job pulls them out and uploads them as an artifact.
+ * Gradle uninstalls the app once the tests finish, so anything in app storage is gone
+ * by the time the job can look, and app storage is closed to adb on modern Android
+ * anyway. The gallery is the one place a screenshot survives both. The assertions are
+ * about the app rendering, so a blank or missing screen fails the job instead of
+ * quietly producing an empty artifact.
  */
 @RunWith(AndroidJUnit4::class)
 class ScreenshotTest {
@@ -30,8 +33,6 @@ class ScreenshotTest {
     @Test
     fun captureTheMonthAndTheAddDialog() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val outputDir = File(context.filesDir, "screenshots")
-        outputDir.mkdirs()
 
         context.startActivity(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -41,7 +42,7 @@ class ScreenshotTest {
             "the list should show the month total",
             device.wait(Until.hasObject(By.text("Spent this month")), 15_000)
         )
-        capture(File(outputDir, "01-month.png"))
+        capture("01-month.png")
 
         val addButton = device.wait(Until.findObject(By.text("Add expense")), 5_000)
             ?: device.wait(Until.findObject(By.textContains("Add")), 5_000)
@@ -57,11 +58,25 @@ class ScreenshotTest {
             "the add dialog should open",
             device.wait(Until.hasObject(By.text("New expense")), 10_000)
         )
-        capture(File(outputDir, "02-add-expense.png"))
+        capture("02-add-expense.png")
     }
 
-    private fun capture(file: File) {
-        assertTrue("could not capture ${file.name}", device.takeScreenshot(file))
-        assertTrue("${file.name} should not be empty", file.length() > 0L)
+    private fun capture(name: String) {
+        val resolver = instrumentation.targetContext.contentResolver
+        val details = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Fils")
+        }
+        val uri = requireNotNull(
+            resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, details)
+        ) { "could not register $name in the gallery" }
+
+        resolver.openOutputStream(uri).use { stream ->
+            assertTrue("could not capture $name", device.takeScreenshot(requireNotNull(stream)))
+        }
+
+        val written = resolver.openInputStream(uri).use { it?.readBytes() ?: ByteArray(0) }
+        assertTrue("$name should not be empty", written.isNotEmpty())
     }
 }

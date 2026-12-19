@@ -76,8 +76,8 @@ jobs:
             ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
             test_status=$?
             mkdir -p screenshots
-            for name in 01-month.png 02-add-expense.png; do adb exec-out run-as com.markeskanderebied.fils cat "files/screenshots/$name" > "screenshots/$name" || true; done
-            ls -l screenshots || true
+            adb pull /sdcard/Pictures/Fils/. screenshots/ || true
+            adb shell ls -l /sdcard/Pictures/Fils || true
             exit $test_status
 
       - name: Upload screenshots
