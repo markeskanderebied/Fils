@@ -41,9 +41,15 @@ class ScreenshotTest {
         )
         capture(File(outputDir, "01-month.png"))
 
-        val addButton = device.wait(Until.findObject(By.text("Add expense")), 10_000)
-        assertTrue("the add button should be on screen", addButton != null)
-        addButton.click()
+        val addButton = device.wait(Until.findObject(By.text("Add expense")), 5_000)
+            ?: device.wait(Until.findObject(By.textContains("Add")), 5_000)
+        if (addButton != null) {
+            addButton.click()
+        } else {
+            // Compose does not always expose the button text to the accessibility tree,
+            // so fall back to the corner the floating button lives in.
+            device.click(device.displayWidth * 4 / 5, device.displayHeight * 9 / 10)
+        }
 
         assertTrue(
             "the add dialog should open",

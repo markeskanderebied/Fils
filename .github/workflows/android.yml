@@ -73,10 +73,11 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            set -e
             ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+            test_status=$?
             mkdir -p screenshots
-            adb pull /sdcard/Android/data/com.markeskanderebied.fils/files/. screenshots/
+            adb pull /sdcard/Android/data/com.markeskanderebied.fils/files/. screenshots/ || true
+            exit $test_status
 
       - name: Upload screenshots
         if: always()
