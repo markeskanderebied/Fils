@@ -6,6 +6,14 @@ An offline-first expense tracker for Android. Everything lives on the device: no
 
 Built as a portfolio project, one real change at a time, with every push built and tested in CI.
 
+## Screenshots
+
+| The month | Adding an expense |
+| --- | --- |
+| <img src="docs/screenshots/01-month.png" width="270" alt="The month view: total, category bars and expense rows"> | <img src="docs/screenshots/02-add-expense.png" width="270" alt="The New expense dialog over the list"> |
+
+Both pictures are taken on the emulator by `ScreenshotTest` during the CI run and uploaded as the `screenshots` artifact of that run, so they show the app as the tests last saw it rather than a mockup.
+
 ## What it does
 
 - Add an expense with a name, an amount in EGP and a category.
@@ -43,7 +51,7 @@ Requires JDK 17 and the Android SDK with compileSdk 35. To run it on a device or
 - **Coroutines and Flow** for async work and observable state
 - **Glance** for the home-screen widget
 - **JUnit** unit tests for the domain layer and the view model
-- **GitHub Actions** builds the debug APK and runs the unit tests on every push
+- **GitHub Actions** builds the debug APK, runs the unit tests, and runs the instrumented tests on an emulator
 
 ## Project layout
 
@@ -65,7 +73,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **One set of rules for a draft.** `AddExpenseUseCase` and `UpdateExpenseUseCase` share the same validation, so the two paths can never disagree about what a usable expense looks like.
 
-**The screen shows one month.** The list and the card read the same half-open month window, so the rows you see and the total you see always describe the same set. Browsing other months arrives with the date filter on the roadmap.
+**The screen shows one window at a time.** The list and the card read the same half-open window, so the rows you see and the total you see always describe the same set. Prev and Next move that window a month at a time, and Range replaces it with any two dates.
 
 **The window is a flow, not a field.** `period` is a `MutableStateFlow<MonthRange>`, and the rows, the total and the per-category totals are `flatMapLatest` over it. Picking another range swaps all three at once, so the list, the card and the chart can never describe different windows.
 
@@ -94,6 +102,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
 - `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run
+- `ScreenshotTest` - on that same emulator, opens the list and the add dialog, fails if either does not render, and saves both screens for the README
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
@@ -103,10 +112,10 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 ## CI
 
-`.github/workflows/android.yml` has two jobs, both on every push to `main` and on pull requests:
+`.github/workflows/android.yml` has two jobs:
 
-- **Build and test** runs `assembleDebug` and `testDebugUnitTest`. It is the fast job and it gates the push.
-- **Instrumented tests on an emulator** boots an API 34 emulator and runs `connectedDebugAndroidTest`, which is where the DAO tests run against real SQLite on Android itself.
+- **Build and test** runs `assembleDebug` and `testDebugUnitTest` on every push to `main` and on pull requests. It is the fast job and it gates the push.
+- **Instrumented tests on an emulator** boots an API 34 emulator, runs `connectedDebugAndroidTest` against real SQLite and real UI, and uploads the screenshots the test takes. It runs on pushes only, so a pull request stays cheap.
 
 The badge at the top is that workflow.
 
@@ -125,3 +134,4 @@ The badge at the top is that workflow.
 - [x] Confirm and undo for delete
 - [x] Month-by-month navigation
 - [x] Instrumented tests for the DAO
+- [x] Screenshots in the README, captured during the CI run
