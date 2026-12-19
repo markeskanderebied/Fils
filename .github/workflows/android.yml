@@ -76,18 +76,7 @@ jobs:
             set -e
             ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
             mkdir -p screenshots
-            adb shell input keyevent 224
-            adb shell wm dismiss-keyguard
-            adb shell am start -W -n com.markeskanderebied.fils/.MainActivity
-            sleep 8
-            adb logcat -d > screenshots/logcat.txt
-            adb exec-out screencap -p > screenshots/01-month.png
-            size=$(adb shell wm size | tr -d '\r' | sed 's/.*: //')
-            width=${size%x*}
-            height=${size#*x}
-            adb shell input tap $((width * 88 / 100)) $((height * 92 / 100))
-            sleep 3
-            adb exec-out screencap -p > screenshots/02-add-expense.png
+            adb pull /sdcard/Android/data/com.markeskanderebied.fils/files/. screenshots/
 
       - name: Upload screenshots
         if: always()
