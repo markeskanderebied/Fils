@@ -878,7 +878,9 @@ class ExpenseListViewModelTest {
         assertNull(state.loadError)
         assertTrue(!state.isCurrentMonth)
         assertEquals(
-            PeriodLabels.month(MonthBounds.of(MonthBounds.current().startMillis - 1L)),
+            PeriodLabels.month(
+                MonthBounds.of(MonthBounds.current().startMillis - 1L).startMillis
+            ),
             state.periodTitle
         )
         collector.cancel()
