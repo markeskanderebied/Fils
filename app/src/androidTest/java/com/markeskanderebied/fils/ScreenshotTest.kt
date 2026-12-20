@@ -18,7 +18,8 @@ import org.junit.runner.RunWith
 
 /**
  * Walks the app on the emulator and leaves screenshots in the gallery, under
- * Pictures/Fils, where the CI job pulls them out and uploads them as an artifact.
+ * Pictures/Fils, where the CI job pulls them out and uploads them as an artifact: the
+ * current month, the add dialog, and the empty state of the month before it.
  * Gradle uninstalls the app once the tests finish, so anything in app storage is gone
  * by the time the job can look, and app storage is closed to adb on modern Android
  * anyway. The gallery is the one place a screenshot survives both. The assertions are
@@ -32,7 +33,7 @@ class ScreenshotTest {
     private val device: UiDevice = UiDevice.getInstance(instrumentation)
 
     @Test
-    fun captureTheMonthAndTheAddDialog() {
+    fun captureTheMonthTheDialogAndAnEmptyMonth() {
         val context = ApplicationProvider.getApplicationContext<Context>()
 
         context.startActivity(
@@ -60,6 +61,22 @@ class ScreenshotTest {
             device.wait(Until.hasObject(By.text("New expense")), 10_000)
         )
         capture("02-add-expense.png")
+
+        // The demo data only fills the current month, so stepping back one month shows
+        // the empty state, which is worth a picture of its own.
+        device.pressBack()
+        val previous = device.wait(Until.findObject(By.text("Prev")), 5_000)
+        if (previous != null) {
+            previous.click()
+        } else {
+            device.click(device.displayWidth / 12, device.displayHeight * 29 / 160)
+        }
+
+        assertTrue(
+            "an empty month should say so",
+            device.wait(Until.hasObject(By.textContains("Nothing in")), 10_000)
+        )
+        capture("03-empty-month.png")
     }
 
     private fun capture(name: String) {
