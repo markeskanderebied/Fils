@@ -29,12 +29,15 @@ import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -67,6 +70,8 @@ data class ExpenseListUiState(
     val periodTitle: String = "This month",
     /** False once the window has reached the current month, so the app never shows the future. */
     val canGoForward: Boolean = false,
+    /** True while the window on screen is the current month. */
+    val isCurrentMonth: Boolean = true,
     val summaryLabel: String = "Spent this month",
     val summaryTotalFormatted: String = MoneyFormatter.format(0L),
     val summaryExpenseCount: Int = 0,
@@ -76,15 +81,24 @@ data class ExpenseListUiState(
     /** How the period splits across categories, biggest first. Empty while filtering. */
     val breakdown: List<CategoryBreakdownItem> = emptyList(),
     val isLoading: Boolean = true,
+    /** Set when the window could not be read; the list steps aside for a retry. */
+    val loadError: String? = null,
+    /** Set when a write was rejected; the screen shows it in a dialog. */
     val error: String? = null
 )
 
-/** The rows of one window and its per-category totals, read together. */
+/** The rows of one window and its totals, or the reason they could not be read. */
+private sealed interface PeriodData
+
 private data class PeriodSnapshot(
     val range: MonthRange,
     val expenses: List<Expense>,
-    val totals: List<CategoryTotal>
-)
+    val totals: List<CategoryTotal>,
+    val totalMinor: Long,
+    val budgets: List<MonthlyBudget>
+) : PeriodData
+
+private data class PeriodFailure(val message: String) : PeriodData
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -118,18 +132,31 @@ class ExpenseListViewModel @Inject constructor(
     /** The expense just deleted, while the screen still offers to bring it back. */
     val undoEvent: StateFlow<Expense?> = undoFlow.asStateFlow()
 
-    /**
-     * The rows of the chosen window and its per-category totals travel together, so the
-     * list and the breakdown always describe the same period.
-     */
-    private val periodData = period.flatMapLatest { range ->
-        combine(
-            observeExpenses(range),
-            observeCategoryTotals(range)
-        ) { rows, totals -> PeriodSnapshot(range, rows, totals) }
-    }
+    /** Bumped by [retry], which starts the reads again after a failure. */
+    private val retryTicks = MutableStateFlow(0)
 
-    private val periodTotal = period.flatMapLatest { range -> observeMonthlyTotal(range) }
+    /**
+     * The rows of the chosen window and its totals travel together, so the list and the
+     * breakdown always describe the same period. A read that throws becomes a
+     * [PeriodFailure] instead of killing the screen.
+     */
+    private val periodData: Flow<PeriodData> = combine(period, retryTicks) { range, _ -> range }
+        .flatMapLatest { range ->
+            combine(
+                observeExpenses(range),
+                observeCategoryTotals(range),
+                observeMonthlyTotal(range),
+                observeBudgets()
+            ) { rows, totals, total, budgets ->
+                PeriodSnapshot(range, rows, totals, total, budgets)
+            }
+                .map<PeriodSnapshot, PeriodData> { it }
+                // A read that throws ends this flow, so the screen keeps the message and
+                // retry() starts a fresh one instead of leaving a spinner forever.
+                .catch { failure ->
+                    emit(PeriodFailure(failure.message ?: "Could not read your expenses"))
+                }
+        }
 
     /** The two things the user can narrow the period with, kept together for combine. */
     private val filters = combine(categoryFilter, searchQuery) { category, query ->
@@ -137,26 +164,44 @@ class ExpenseListViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<ExpenseListUiState> = combine(
+        period,
         periodData,
-        periodTotal,
         filters,
-        observeBudgets(),
         errorFlow
-    ) { snapshot, periodTotalMinor, activeFilters, budgets, error ->
+    ) { range, data, activeFilters, error ->
         val (category, query) = activeFilters
         val currentMonth = MonthBounds.current()
-        val isCurrentMonth = snapshot.range == currentMonth
+        val isCurrentMonth = range == currentMonth
         val periodLabel = if (isCurrentMonth) {
             "this month"
         } else {
-            PeriodLabels.format(snapshot.range.startMillis, snapshot.range.endMillisExclusive)
+            PeriodLabels.format(range.startMillis, range.endMillisExclusive)
         }
-        val windowMonthStart = MonthBounds.of(snapshot.range.startMillis)
-        val periodTitle = if (windowMonthStart == snapshot.range) {
-            PeriodLabels.month(snapshot.range.startMillis)
+        val windowMonthStart = MonthBounds.of(range.startMillis)
+        val periodTitle = if (windowMonthStart == range) {
+            PeriodLabels.month(range.startMillis)
         } else {
             periodLabel
         }
+        val canGoForward = windowMonthStart.startMillis < currentMonth.startMillis
+
+        if (data is PeriodFailure) {
+            return@combine ExpenseListUiState(
+                selectedCategory = category,
+                searchQuery = query,
+                periodStartMillis = range.startMillis,
+                periodEndMillisExclusive = range.endMillisExclusive,
+                periodTitle = periodTitle,
+                canGoForward = canGoForward,
+                isCurrentMonth = isCurrentMonth,
+                summaryLabel = "Spent $periodLabel",
+                isLoading = false,
+                loadError = data.message,
+                error = error
+            )
+        }
+
+        val snapshot = data
         val categoryRows = when (category) {
             null -> snapshot.expenses
             else -> snapshot.expenses.filter { it.category == category }
@@ -170,10 +215,11 @@ class ExpenseListViewModel @Inject constructor(
             expenses = visible,
             selectedCategory = category,
             searchQuery = query,
-            periodStartMillis = snapshot.range.startMillis,
-            periodEndMillisExclusive = snapshot.range.endMillisExclusive,
+            periodStartMillis = range.startMillis,
+            periodEndMillisExclusive = range.endMillisExclusive,
             periodTitle = periodTitle,
-            canGoForward = windowMonthStart.startMillis < currentMonth.startMillis,
+            canGoForward = canGoForward,
+            isCurrentMonth = isCurrentMonth,
             summaryLabel = when {
                 category != null -> "${category.label} $periodLabel"
                 query.isNotBlank() -> "Matching $periodLabel"
@@ -182,11 +228,11 @@ class ExpenseListViewModel @Inject constructor(
             // The unfiltered total comes from SQLite; a filtered one is the sum of the
             // rows already on screen, so the card and the list can never disagree.
             summaryTotalFormatted = MoneyFormatter.format(
-                if (category == null && query.isBlank()) periodTotalMinor else spentMinor
+                if (category == null && query.isBlank()) snapshot.totalMinor else spentMinor
             ),
             summaryExpenseCount = visible.size,
             budget = if (isCurrentMonth && category != null) {
-                budgetState(budgets, category, categorySpentMinor)
+                budgetState(snapshot.budgets, category, categorySpentMinor)
             } else {
                 null
             },
@@ -219,6 +265,11 @@ class ExpenseListViewModel @Inject constructor(
 
     fun useCurrentMonth() {
         period.value = MonthBounds.current()
+    }
+
+    /** Starts the reads again after a failed load, for the Try again button. */
+    fun retry() {
+        retryTicks.value = retryTicks.value + 1
     }
 
     /** Steps back one calendar month, which also leaves a custom window behind. */

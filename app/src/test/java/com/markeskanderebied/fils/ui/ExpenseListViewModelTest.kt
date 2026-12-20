@@ -835,4 +835,53 @@ class ExpenseListViewModelTest {
         )
         collector.cancel()
     }
+
+    @Test
+    fun `a failed read shows an error and retry brings the list back`() = runTest {
+        repository.failReads = true
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        val broken = viewModel.uiState.value
+        assertEquals(FakeExpenseRepository.READ_FAILURE, broken.loadError)
+        assertTrue(broken.expenses.isEmpty())
+        assertTrue(!broken.isLoading)
+        assertTrue(broken.isCurrentMonth)
+
+        repository.failReads = false
+        viewModel.retry()
+        advanceUntilIdle()
+
+        val healed = viewModel.uiState.value
+        assertNull(healed.loadError)
+        assertTrue(healed.expenses.isEmpty())
+        assertEquals("0.00 EGP", healed.summaryTotalFormatted)
+        collector.cancel()
+    }
+
+    @Test
+    fun `an empty past month keeps its own label and is not an error`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.previousMonth()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.expenses.isEmpty())
+        assertNull(state.loadError)
+        assertTrue(!state.isCurrentMonth)
+        assertEquals(
+            PeriodLabels.month(MonthBounds.of(MonthBounds.current().startMillis - 1L)),
+            state.periodTitle
+        )
+        collector.cancel()
+    }
+
 }

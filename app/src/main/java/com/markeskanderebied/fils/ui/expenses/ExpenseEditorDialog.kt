@@ -9,7 +9,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,7 +42,15 @@ fun ExpenseEditorDialog(
         mutableStateOf(initial?.let { MoneyFormatter.toEditableString(it.amountMinor) }.orEmpty())
     }
     var category by rememberSaveable { mutableStateOf(initial?.category ?: Category.FOOD) }
-    var validation by rememberSaveable { mutableStateOf<String?>(null) }
+    // A name only counts as missing once Save has been pressed; the amount speaks up
+    // as soon as it cannot be read.
+    var attemptedSave by rememberSaveable { mutableStateOf(false) }
+    val titleError = if (attemptedSave) ExpenseFormValidation.titleError(title) else null
+    val amountError = if (attemptedSave) {
+        ExpenseFormValidation.missingAmountError(amount)
+    } else {
+        ExpenseFormValidation.amountError(amount)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -54,14 +61,18 @@ fun ExpenseEditorDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("What was it for?") },
-                    singleLine = true
+                    singleLine = true,
+                    isError = titleError != null,
+                    supportingText = titleError?.let { message -> { Text(message) } }
                 )
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it },
                     label = { Text("Amount (EGP)") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = amountError != null,
+                    supportingText = amountError?.let { message -> { Text(message) } }
                 )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -75,19 +86,17 @@ fun ExpenseEditorDialog(
                         )
                     }
                 }
-                validation?.let { message ->
-                    Text(text = message, color = MaterialTheme.colorScheme.error)
-                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
+                    attemptedSave = true
                     val minor = MoneyFormatter.parseToMinor(amount)
-                    when {
-                        title.isBlank() -> validation = "Give the expense a name"
-                        minor == null || minor <= 0L -> validation = "Enter an amount greater than zero"
-                        else -> onSave(
+                    val usable = ExpenseFormValidation.titleError(title) == null &&
+                        ExpenseFormValidation.missingAmountError(amount) == null
+                    if (usable && minor != null) {
+                        onSave(
                             ExpenseDraft(
                                 title = title,
                                 amountMinor = minor,

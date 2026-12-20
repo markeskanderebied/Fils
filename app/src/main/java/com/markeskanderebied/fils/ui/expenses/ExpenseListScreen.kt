@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -102,28 +103,31 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                 onPrevious = viewModel::previousMonth,
                 onNext = viewModel::nextMonth
             )
-            MonthSummaryCard(
-                label = state.summaryLabel,
-                totalFormatted = state.summaryTotalFormatted,
-                expenseCount = state.summaryExpenseCount,
-                budget = state.budget,
-                canSetBudget = state.canSetBudget,
-                onSetBudget = { showBudgetDialog = true }
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = viewModel::updateSearchQuery,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Search this month") },
-                singleLine = true
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            CategoryFilterRow(
-                selected = state.selectedCategory,
-                onSelect = viewModel::selectCategory
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            val loadError = state.loadError
+            if (loadError == null) {
+                MonthSummaryCard(
+                    label = state.summaryLabel,
+                    totalFormatted = state.summaryTotalFormatted,
+                    expenseCount = state.summaryExpenseCount,
+                    budget = state.budget,
+                    canSetBudget = state.canSetBudget,
+                    onSetBudget = { showBudgetDialog = true }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = viewModel::updateSearchQuery,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Search this month") },
+                    singleLine = true
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                CategoryFilterRow(
+                    selected = state.selectedCategory,
+                    onSelect = viewModel::selectCategory
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             when {
                 state.isLoading -> Box(
                     modifier = Modifier.fillMaxSize(),
@@ -132,9 +136,19 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     CircularProgressIndicator()
                 }
 
+                loadError != null -> LoadErrorState(
+                    message = loadError,
+                    onRetry = viewModel::retry
+                )
+
                 state.expenses.isEmpty() -> EmptyState(
+                    periodTitle = state.periodTitle,
                     category = state.selectedCategory,
-                    query = state.searchQuery
+                    query = state.searchQuery,
+                    isCurrentMonth = state.isCurrentMonth,
+                    onClearSearch = { viewModel.updateSearchQuery("") },
+                    onShowAllCategories = { viewModel.selectCategory(null) },
+                    onBackToThisMonth = viewModel::useCurrentMonth
                 )
 
                 else -> LazyColumn(
@@ -403,17 +417,30 @@ private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Uni
     }
 }
 
+/**
+ * What the list says when there is nothing to show. It names the period on screen, so
+ * an empty past month never reads like an empty current month, and it offers the way
+ * out of whichever filter emptied it.
+ */
 @Composable
-private fun EmptyState(category: Category?, query: String) {
+private fun EmptyState(
+    periodTitle: String,
+    category: Category?,
+    query: String,
+    isCurrentMonth: Boolean,
+    onClearSearch: () -> Unit,
+    onShowAllCategories: () -> Unit,
+    onBackToThisMonth: () -> Unit
+) {
     val title = when {
-        query.isNotBlank() -> "Nothing matches \"$query\""
-        category == null -> "Nothing logged this month yet"
-        else -> "No ${category.label} expenses"
+        query.isNotBlank() -> "Nothing matches \"$query\" in $periodTitle"
+        category != null -> "No ${category.label} expenses in $periodTitle"
+        else -> "Nothing in $periodTitle yet"
     }
     val hint = when {
         query.isNotBlank() -> "Try a different word, or clear the search."
-        category == null -> "Tap Add expense and the month total starts here."
-        else -> "Tap All to see the rest of the month."
+        category != null -> "Show every category to see what is in $periodTitle."
+        else -> "Tap Add expense and the total starts here."
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -428,6 +455,43 @@ private fun EmptyState(category: Category?, query: String) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp)
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (query.isNotBlank()) {
+                    TextButton(onClick = onClearSearch) { Text("Clear search") }
+                }
+                if (category != null) {
+                    TextButton(onClick = onShowAllCategories) { Text("Show all categories") }
+                }
+                if (!isCurrentMonth) {
+                    TextButton(onClick = onBackToThisMonth) { Text("Back to this month") }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shown instead of the list when the window could not be read at all. It keeps the
+ * message the database gave and a way back in, rather than a list that looks empty.
+ */
+@Composable
+private fun LoadErrorState(message: String, onRetry: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "Could not read this period",
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Button(onClick = onRetry, modifier = Modifier.padding(top = 12.dp)) {
+                Text("Try again")
+            }
         }
     }
 }

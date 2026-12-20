@@ -87,6 +87,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **One dialog for add and edit.** `ExpenseEditorDialog` takes an optional initial expense. Pass null to add, pass a row to edit; an edit keeps the stored date, a new expense is stamped with the current time.
 
+**Empty and broken are different screens.** A window with no rows says which window it is and offers the way out of whatever filter emptied it, so a quiet past month never reads like a broken one. A read that throws never leaves a spinner behind: the window shows what went wrong and a Try again button, and the failed read ends the flow instead of hiding it.
+
 **Writes go through the view model.** `ExpenseListViewModel` runs every write and turns a rejection into the message the screen shows, so the UI never decides what is valid.
 
 ## Tests
@@ -94,9 +96,10 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 `./gradlew testDebugUnitTest` runs, on the JVM:
 
 - `MoneyFormatterTest` - formatting, parsing, and the editable round trip
+- `ExpenseFormValidationTest` - the editor's field messages: an unreadable or non-positive amount speaks up while typing, an empty one only on Save, and a blank name only after a save attempt
 - `MonthBoundsTest` - the half-open month window, including February
 - `AddExpenseUseCaseTest` / `UpdateExpenseUseCaseTest` - validation, trimming, and that an edit leaves other rows untouched
-- `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, the category filter narrows both, a budget shows what is left or how far over it is, the breakdown splits the month by category, and a rejected draft surfaces an error
+- `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, the category filter narrows both, a budget shows what is left or how far over it is, the breakdown splits the month by category, a rejected draft surfaces an error, and a read that throws becomes an error state that Try again clears
 - `SetBudgetUseCaseTest` - a budget has to be positive, setting it twice replaces it, clearing touches one category
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
