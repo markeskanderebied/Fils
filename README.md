@@ -8,11 +8,11 @@ Built as a portfolio project, one real change at a time, with every push built a
 
 ## Screenshots
 
-| The month | Adding an expense |
-| --- | --- |
-| <img src="docs/screenshots/01-month.png" width="270" alt="The month view: total, category bars and expense rows"> | <img src="docs/screenshots/02-add-expense.png" width="270" alt="The New expense dialog over the list"> |
+| The month | Adding an expense | A month with nothing in it |
+| --- | --- | --- |
+| <img src="docs/screenshots/01-month.png" width="230" alt="The month view: total, category bars and expense rows"> | <img src="docs/screenshots/02-add-expense.png" width="230" alt="The New expense dialog over the list"> | <img src="docs/screenshots/03-empty-month.png" width="230" alt="An empty past month, saying so and offering the way back"> |
 
-Both pictures are taken on the emulator by `ScreenshotTest` during the CI run and uploaded as the `screenshots` artifact of that run, so they show the app as the tests last saw it rather than a mockup.
+The three pictures are taken on the emulator by `ScreenshotTest` during the CI run and uploaded as the `screenshots` artifact of that run, so they show the app as the tests last saw it rather than a mockup.
 
 ## What it does
 
@@ -105,7 +105,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
 - `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run
-- `ScreenshotTest` - on that same emulator, opens the list and the add dialog, fails if either does not render, and saves both screens for the README
+- `ScreenshotTest` - on that same emulator, opens the list, the add dialog and an empty month, fails if any of them does not render, and saves all three screens for the README
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
