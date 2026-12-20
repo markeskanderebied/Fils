@@ -185,8 +185,8 @@ class ExpenseListViewModel @Inject constructor(
         }
         val canGoForward = windowMonthStart.startMillis < currentMonth.startMillis
 
-        if (data is PeriodFailure) {
-            return@combine ExpenseListUiState(
+        when (val current = data) {
+            is PeriodFailure -> ExpenseListUiState(
                 selectedCategory = category,
                 searchQuery = query,
                 periodStartMillis = range.startMillis,
@@ -196,53 +196,59 @@ class ExpenseListViewModel @Inject constructor(
                 isCurrentMonth = isCurrentMonth,
                 summaryLabel = "Spent $periodLabel",
                 isLoading = false,
-                loadError = data.message,
+                loadError = current.message,
                 error = error
             )
-        }
 
-        val snapshot = data
-        val categoryRows = when (category) {
-            null -> snapshot.expenses
-            else -> snapshot.expenses.filter { it.category == category }
+            is PeriodSnapshot -> {
+                val categoryRows = when (category) {
+                    null -> current.expenses
+                    else -> current.expenses.filter { it.category == category }
+                }
+                // The budget watches the whole category in the current month, so
+                // searching inside it never makes a budget look healthier than it is.
+                val categorySpentMinor = categoryRows.sumOf { it.amountMinor }
+                val visible = categoryRows.filter { it.matchesSearch(query) }
+                val spentMinor = visible.sumOf { it.amountMinor }
+                ExpenseListUiState(
+                    expenses = visible,
+                    selectedCategory = category,
+                    searchQuery = query,
+                    periodStartMillis = range.startMillis,
+                    periodEndMillisExclusive = range.endMillisExclusive,
+                    periodTitle = periodTitle,
+                    canGoForward = canGoForward,
+                    isCurrentMonth = isCurrentMonth,
+                    summaryLabel = when {
+                        category != null -> "${category.label} $periodLabel"
+                        query.isNotBlank() -> "Matching $periodLabel"
+                        else -> "Spent $periodLabel"
+                    },
+                    // The unfiltered total comes from SQLite; a filtered one is the sum
+                    // of the rows already on screen, so the card and the list can never
+                    // disagree.
+                    summaryTotalFormatted = MoneyFormatter.format(
+                        if (category == null && query.isBlank()) current.totalMinor else spentMinor
+                    ),
+                    summaryExpenseCount = visible.size,
+                    budget = if (isCurrentMonth && category != null) {
+                        budgetState(current.budgets, category, categorySpentMinor)
+                    } else {
+                        null
+                    },
+                    canSetBudget = isCurrentMonth && category != null,
+                    // The breakdown describes the whole period, so it steps aside while
+                    // one category is selected and the card already answers the question.
+                    breakdown = if (category == null) {
+                        breakdownOf(current.totals)
+                    } else {
+                        emptyList()
+                    },
+                    isLoading = false,
+                    error = error
+                )
+            }
         }
-        // The budget watches the whole category in the current month, so searching
-        // inside it never makes a budget look healthier than it is.
-        val categorySpentMinor = categoryRows.sumOf { it.amountMinor }
-        val visible = categoryRows.filter { it.matchesSearch(query) }
-        val spentMinor = visible.sumOf { it.amountMinor }
-        ExpenseListUiState(
-            expenses = visible,
-            selectedCategory = category,
-            searchQuery = query,
-            periodStartMillis = range.startMillis,
-            periodEndMillisExclusive = range.endMillisExclusive,
-            periodTitle = periodTitle,
-            canGoForward = canGoForward,
-            isCurrentMonth = isCurrentMonth,
-            summaryLabel = when {
-                category != null -> "${category.label} $periodLabel"
-                query.isNotBlank() -> "Matching $periodLabel"
-                else -> "Spent $periodLabel"
-            },
-            // The unfiltered total comes from SQLite; a filtered one is the sum of the
-            // rows already on screen, so the card and the list can never disagree.
-            summaryTotalFormatted = MoneyFormatter.format(
-                if (category == null && query.isBlank()) snapshot.totalMinor else spentMinor
-            ),
-            summaryExpenseCount = visible.size,
-            budget = if (isCurrentMonth && category != null) {
-                budgetState(snapshot.budgets, category, categorySpentMinor)
-            } else {
-                null
-            },
-            canSetBudget = isCurrentMonth && category != null,
-            // The breakdown describes the whole period, so it steps aside while one
-            // category is selected and the card already answers the question.
-            breakdown = if (category == null) breakdownOf(snapshot.totals) else emptyList(),
-            isLoading = false,
-            error = error
-        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
