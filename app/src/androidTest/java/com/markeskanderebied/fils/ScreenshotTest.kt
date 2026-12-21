@@ -39,7 +39,9 @@ class ScreenshotTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
 
         context.startActivity(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(MainActivity.EXTRA_FIXED_PALETTE, true)
         )
 
         assertTrue(
