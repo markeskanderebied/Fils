@@ -28,7 +28,16 @@ private val LightColors = lightColorScheme(
     background = Sand,
     surface = Color.White,
     surfaceVariant = Color(0xFFE4EFE9),
-    onSurfaceVariant = Color(0xFF40534C)
+    onSurfaceVariant = Color(0xFF40534C),
+    // Cards sit on these, so leaving them unset would paint the app's cards in
+    // Material's default purple-tinted grey instead of the app's own colours.
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7FAF8),
+    surfaceContainer = Color(0xFFF1F6F3),
+    surfaceContainerHigh = Color(0xFFEAF1ED),
+    surfaceContainerHighest = Color(0xFFE4ECE8),
+    surfaceDim = Color(0xFFDDD8CE),
+    surfaceBright = Color.White
 )
 
 private val DarkColors = darkColorScheme(
@@ -43,7 +52,14 @@ private val DarkColors = darkColorScheme(
     background = Color(0xFF0B1512),
     surface = Color(0xFF13211D),
     surfaceVariant = Color(0xFF1B2B26),
-    onSurfaceVariant = Color(0xFFB6C9C1)
+    onSurfaceVariant = Color(0xFFB6C9C1),
+    surfaceContainerLowest = Color(0xFF08100D),
+    surfaceContainerLow = Color(0xFF101A16),
+    surfaceContainer = Color(0xFF16211D),
+    surfaceContainerHigh = Color(0xFF1E2A26),
+    surfaceContainerHighest = Color(0xFF26332E),
+    surfaceDim = Color(0xFF0B1512),
+    surfaceBright = Color(0xFF2C3A34)
 )
 
 /**
