@@ -3,6 +3,7 @@ package com.markeskanderebied.fils
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.test.core.app.ApplicationProvider
@@ -19,12 +20,13 @@ import org.junit.runner.RunWith
 /**
  * Walks the app on the emulator and leaves screenshots in the gallery, under
  * Pictures/Fils, where the CI job pulls them out and uploads them as an artifact: the
- * current month, the add dialog, and the empty state of the month before it.
- * Gradle uninstalls the app once the tests finish, so anything in app storage is gone
- * by the time the job can look, and app storage is closed to adb on modern Android
- * anyway. The gallery is the one place a screenshot survives both. The assertions are
- * about the app rendering, so a blank or missing screen fails the job instead of
- * quietly producing an empty artifact.
+ * current month in light mode, the add dialog, the empty state of the month before, and
+ * the same month in dark mode. Gradle uninstalls the app once the tests finish, so
+ * anything in app storage is gone by the time the job can look, and app storage is
+ * closed to adb on modern Android anyway. The gallery is the one place a screenshot
+ * survives both. The assertions are about the app rendering, so a blank screen, a
+ * missing dialog or a dark theme that is not actually dark fails the job instead of
+ * quietly producing a misleading artifact.
  */
 @RunWith(AndroidJUnit4::class)
 class ScreenshotTest {
@@ -33,7 +35,7 @@ class ScreenshotTest {
     private val device: UiDevice = UiDevice.getInstance(instrumentation)
 
     @Test
-    fun captureTheMonthTheDialogAndAnEmptyMonth() {
+    fun captureTheAppInLightAndDark() {
         val context = ApplicationProvider.getApplicationContext<Context>()
 
         context.startActivity(
@@ -44,7 +46,8 @@ class ScreenshotTest {
             "the list should show the month total",
             device.wait(Until.hasObject(By.text("Spent this month")), 15_000)
         )
-        capture("01-month.png")
+        val light = capture("01-month.png")
+        assertTrue("the light screen should be light", brightness(light) > 0.6f)
 
         val addButton = device.wait(Until.findObject(By.text("Add expense")), 5_000)
             ?: device.wait(Until.findObject(By.textContains("Add")), 5_000)
@@ -65,21 +68,71 @@ class ScreenshotTest {
         // The demo data only fills the current month, so stepping back one month shows
         // the empty state, which is worth a picture of its own.
         device.pressBack()
-        val previous = device.wait(Until.findObject(By.text("Prev")), 5_000)
-        if (previous != null) {
-            previous.click()
-        } else {
-            device.click(device.displayWidth / 12, device.displayHeight * 29 / 160)
-        }
-
+        clickTextOrCorner("Prev", 1, 12)
         assertTrue(
             "an empty month should say so",
             device.wait(Until.hasObject(By.textContains("Nothing in")), 10_000)
         )
         capture("03-empty-month.png")
+
+        // Back to the current month, so the dark picture is the same screen as the first.
+        clickTextOrCorner("Next", 11, 12)
+
+        device.executeShellCommand("cmd uimode night yes")
+        try {
+            val dark = captureUntilDark("04-dark.png")
+            assertTrue("the dark screen should be dark", brightness(dark) < 0.35f)
+            assertTrue(
+                "the dark month should still show the total",
+                device.hasObject(By.text("Spent this month"))
+            )
+        } finally {
+            device.executeShellCommand("cmd uimode night no")
+        }
     }
 
-    private fun capture(name: String) {
+    /** Taps a button by its text, or the given twelfth of the screen if the text is hidden. */
+    private fun clickTextOrCorner(text: String, twelfthFromLeft: Int, twelfths: Int) {
+        val button = device.wait(Until.findObject(By.text(text)), 5_000)
+        if (button != null) {
+            button.click()
+        } else {
+            device.click(device.displayWidth * twelfthFromLeft / twelfths, device.displayHeight * 29 / 160)
+        }
+    }
+
+    private fun capture(name: String): ByteArray {
+        val bytes = screenshotBytes()
+        saveToGallery(name, bytes)
+        return bytes
+    }
+
+    /**
+     * The system redraws the app when the night setting changes, but the first frame
+     * after the switch can still be the old one, so this keeps looking until the screen
+     * really is dark instead of trusting a single shot.
+     */
+    private fun captureUntilDark(name: String): ByteArray {
+        val deadline = System.currentTimeMillis() + 20_000
+        var bytes = screenshotBytes()
+        while (brightness(bytes) >= 0.35f && System.currentTimeMillis() < deadline) {
+            Thread.sleep(500)
+            bytes = screenshotBytes()
+        }
+        saveToGallery(name, bytes)
+        return bytes
+    }
+
+    private fun screenshotBytes(): ByteArray {
+        val scratch = File(instrumentation.targetContext.cacheDir, "screen.png")
+        assertTrue("could not capture the screen", device.takeScreenshot(scratch))
+        val bytes = scratch.readBytes()
+        scratch.delete()
+        assertTrue("the screenshot should not be empty", bytes.isNotEmpty())
+        return bytes
+    }
+
+    private fun saveToGallery(name: String, bytes: ByteArray) {
         val resolver = instrumentation.targetContext.contentResolver
         val details = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
@@ -89,16 +142,30 @@ class ScreenshotTest {
         val uri = requireNotNull(
             resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, details)
         ) { "could not register $name in the gallery" }
-
-        // UiAutomator writes to a file, so shoot into the app's cache first and then
-        // copy the bytes into the gallery entry.
-        val scratch = File(instrumentation.targetContext.cacheDir, name)
-        assertTrue("could not capture $name", device.takeScreenshot(scratch))
-        assertTrue("$name should not be empty", scratch.length() > 0L)
-
         resolver.openOutputStream(uri).use { stream ->
-            scratch.inputStream().use { it.copyTo(requireNotNull(stream)) }
+            requireNotNull(stream) { "could not open $name for writing" }.write(bytes)
         }
-        scratch.delete()
+    }
+
+    /** How bright the empty strip down the left edge of the list is, from 0 to 1. */
+    private fun brightness(png: ByteArray): Float {
+        val bitmap = requireNotNull(BitmapFactory.decodeByteArray(png, 0, png.size)) {
+            "could not read the screenshot back"
+        }
+        val x0 = 10
+        val y0 = bitmap.height / 2
+        var total = 0f
+        var count = 0
+        for (x in x0 until minOf(x0 + 10, bitmap.width)) {
+            for (y in y0 until minOf(y0 + 10, bitmap.height)) {
+                val pixel = bitmap.getPixel(x, y)
+                val red = (pixel shr 16) and 0xFF
+                val green = (pixel shr 8) and 0xFF
+                val blue = pixel and 0xFF
+                total += (0.299f * red + 0.587f * green + 0.114f * blue) / 255f
+                count++
+            }
+        }
+        return if (count == 0) 0f else total / count
     }
 }

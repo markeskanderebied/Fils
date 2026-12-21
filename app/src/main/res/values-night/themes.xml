@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window behind Compose, before the first frame. Dark, so a dark-mode launch
+         never flashes white while the composition is on its way. -->
+    <style name="Theme.Fils" parent="android:Theme.Material.NoActionBar" />
+</resources>
