@@ -16,7 +16,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 | --- | --- |
 | <img src="docs/screenshots/03-empty-month.png" width="300" alt="An empty past month, saying so and offering the way back"> | <img src="docs/screenshots/04-dark.png" width="300" alt="The month view on a phone set to dark mode"> |
 
-The pictures are taken on the emulator by `ScreenshotTest` during the CI run and uploaded as the `screenshots` artifact of that run, so they show the app as the tests last saw it rather than a mockup. The dark one comes with a check on the pixels: if the screen is not actually dark, the job fails.
+The pictures are taken on the emulator by `ScreenshotTest` during the CI run and uploaded as the `screenshots` artifact of that run, so they show the app as the tests last saw it rather than a mockup. The dark one comes with a check on the pixels: if the screen is not actually dark, the job fails. They are captured with the app's own palette on purpose; on a real phone running Android 12 or newer, the colours follow the wallpaper instead.
 
 ## What it does
 

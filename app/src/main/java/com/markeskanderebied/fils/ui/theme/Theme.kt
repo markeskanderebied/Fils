@@ -19,20 +19,31 @@ private val Sand = Color(0xFFF6F3EC)
 private val LightColors = lightColorScheme(
     primary = DeepGreen,
     onPrimary = Color.White,
+    primaryContainer = Color(0xFFBFE9D8),
+    onPrimaryContainer = DeepGreen,
     secondary = Mint,
     onSecondary = DeepGreen,
+    secondaryContainer = Color(0xFFD6F2E6),
+    onSecondaryContainer = DeepGreen,
     background = Sand,
     surface = Color.White,
-    surfaceVariant = Color(0xFFE4EFE9)
+    surfaceVariant = Color(0xFFE4EFE9),
+    onSurfaceVariant = Color(0xFF40534C)
 )
 
 private val DarkColors = darkColorScheme(
     primary = Mint,
     onPrimary = DeepGreen,
+    primaryContainer = Color(0xFF1F4A3C),
+    onPrimaryContainer = Color(0xFFB7F2DA),
     secondary = Mint,
+    onSecondary = DeepGreen,
+    secondaryContainer = Color(0xFF24443A),
+    onSecondaryContainer = Color(0xFFD3F5E7),
     background = Color(0xFF0B1512),
     surface = Color(0xFF13211D),
-    surfaceVariant = Color(0xFF1B2B26)
+    surfaceVariant = Color(0xFF1B2B26),
+    onSurfaceVariant = Color(0xFFB6C9C1)
 )
 
 /**
