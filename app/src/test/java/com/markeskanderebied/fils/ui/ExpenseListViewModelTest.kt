@@ -883,6 +883,8 @@ class ExpenseListViewModelTest {
             ),
             state.periodTitle
         )
+        // The card names the month instead of spelling out the dates it covers.
+        assertEquals("Spent in ${state.periodTitle}", state.summaryLabel)
         collector.cancel()
     }
 

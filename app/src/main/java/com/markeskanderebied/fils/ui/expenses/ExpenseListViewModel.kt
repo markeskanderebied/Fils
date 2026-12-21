@@ -184,6 +184,8 @@ class ExpenseListViewModel @Inject constructor(
             periodLabel
         }
         val canGoForward = windowMonthStart.startMillis < currentMonth.startMillis
+        // A window that is not this month reads by its name, not by the dates it covers.
+        val spentLabel = if (isCurrentMonth) "this month" else "in $periodTitle"
 
         when (val current = data) {
             is PeriodFailure -> ExpenseListUiState(
@@ -194,7 +196,7 @@ class ExpenseListViewModel @Inject constructor(
                 periodTitle = periodTitle,
                 canGoForward = canGoForward,
                 isCurrentMonth = isCurrentMonth,
-                summaryLabel = "Spent $periodLabel",
+                summaryLabel = "Spent $spentLabel",
                 isLoading = false,
                 loadError = current.message,
                 error = error
@@ -220,9 +222,9 @@ class ExpenseListViewModel @Inject constructor(
                     canGoForward = canGoForward,
                     isCurrentMonth = isCurrentMonth,
                     summaryLabel = when {
-                        category != null -> "${category.label} $periodLabel"
-                        query.isNotBlank() -> "Matching $periodLabel"
-                        else -> "Spent $periodLabel"
+                        category != null -> "${category.label} $spentLabel"
+                        query.isNotBlank() -> "Matching $spentLabel"
+                        else -> "Spent $spentLabel"
                     },
                     // The unfiltered total comes from SQLite; a filtered one is the sum
                     // of the rows already on screen, so the card and the list can never
