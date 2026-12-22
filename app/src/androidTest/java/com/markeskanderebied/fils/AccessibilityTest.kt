@@ -57,11 +57,17 @@ class AccessibilityTest {
         )
 
         for (label in listOf("All", "Add expense")) {
-            val node = device.wait(Until.findObject(By.text(label)), 5_000)
-            assertTrue("$label should be on screen", node != null)
             assertTrue(
-                "$label should be at least 48dp tall",
-                node!!.visibleBounds.height() >= minTarget
+                "$label should be on screen",
+                device.wait(Until.hasObject(By.text(label)), 5_000)
+            )
+            // A label can show up twice, once as the control and once as the text inside
+            // it, so the tallest node carrying that label is the one to measure.
+            val tallest = device.findObjects(By.text(label))
+                .maxOfOrNull { it.visibleBounds.height() } ?: 0
+            assertTrue(
+                "$label should be at least 48dp tall, was $tallest px against $minTarget px",
+                tallest >= minTarget
             )
         }
     }
