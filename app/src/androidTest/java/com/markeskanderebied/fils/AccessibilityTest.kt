@@ -56,19 +56,20 @@ class AccessibilityTest {
             device.hasObject(By.desc("Next month"))
         )
 
-        for (label in listOf("All", "Add expense")) {
-            assertTrue(
-                "$label should be on screen",
-                device.wait(Until.hasObject(By.text(label)), 5_000)
-            )
-            // A label can show up twice, once as the control and once as the text inside
-            // it, so the tallest node carrying that label is the one to measure.
-            val tallest = device.findObjects(By.text(label))
-                .maxOfOrNull { it.visibleBounds.height() } ?: 0
-            assertTrue(
-                "$label should be at least 48dp tall, was $tallest px against $minTarget px",
-                tallest >= minTarget
-            )
-        }
+        // The selected chip is the control itself, where the label inside it would only
+        // measure the height of its letters.
+        val chip = device.wait(Until.findObject(By.selected(true)), 5_000)
+        assertTrue("the selected category chip should be on screen", chip != null)
+        assertTrue(
+            "the category chips should be at least 48dp tall, were ${chip!!.visibleBounds.height()} px",
+            chip.visibleBounds.height() >= minTarget
+        )
+
+        val add = device.wait(Until.findObject(By.text("Add expense")), 5_000)
+        assertTrue("the add button should be on screen", add != null)
+        assertTrue(
+            "the add button should be at least 48dp tall",
+            add!!.visibleBounds.height() >= minTarget
+        )
     }
 }

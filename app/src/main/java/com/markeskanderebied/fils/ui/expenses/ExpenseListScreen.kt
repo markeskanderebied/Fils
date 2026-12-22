@@ -390,14 +390,14 @@ private fun CategoryFilterRow(selected: Category?, onSelect: (Category?) -> Unit
         FilterChip(
             selected = selected == null,
             onClick = { onSelect(null) },
-            modifier = Modifier.heightIn(min = 48.dp),
+            modifier = Modifier.height(48.dp),
             label = { Text("All") }
         )
         Category.entries.forEach { category ->
             FilterChip(
                 selected = selected == category,
                 onClick = { onSelect(category) },
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.height(48.dp),
                 label = { Text(category.label) }
             )
         }

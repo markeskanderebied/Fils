@@ -4,7 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -83,7 +83,7 @@ fun ExpenseEditorDialog(
                         FilterChip(
                             selected = category == option,
                             onClick = { category = option },
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.height(48.dp),
                             label = { Text(option.label) }
                         )
                     }
