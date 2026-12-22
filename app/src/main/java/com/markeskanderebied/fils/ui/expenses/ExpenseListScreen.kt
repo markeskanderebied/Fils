@@ -291,7 +291,9 @@ private fun PeriodBar(
     ) {
         TextButton(
             onClick = onPrevious,
-            modifier = Modifier.semantics { contentDescription = "Previous month" }
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = "Previous month" }
         ) { Text("Prev") }
         Text(
             text = title,
@@ -302,7 +304,9 @@ private fun PeriodBar(
         TextButton(
             onClick = onNext,
             enabled = canGoForward,
-            modifier = Modifier.semantics { contentDescription = "Next month" }
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = "Next month" }
         ) { Text("Next") }
     }
 }
@@ -426,7 +430,9 @@ private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Uni
             )
             TextButton(
                 onClick = onDelete,
-                modifier = Modifier.semantics { contentDescription = "Delete ${expense.title}" }
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Delete ${expense.title}" }
             ) { Text("Delete") }
         }
     }
