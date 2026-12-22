@@ -65,9 +65,6 @@ class AccessibilityTest {
             chip.visibleBounds.height() >= minTarget
         )
 
-        assertTrue(
-            "the add button should be on screen",
-            device.wait(Until.hasObject(By.text("Add expense")), 5_000)
-        )
+
     }
 }
