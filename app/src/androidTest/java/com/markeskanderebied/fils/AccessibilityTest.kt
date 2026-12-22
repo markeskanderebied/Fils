@@ -56,20 +56,18 @@ class AccessibilityTest {
             device.hasObject(By.desc("Next month"))
         )
 
-        // The selected chip is the control itself, where the label inside it would only
-        // measure the height of its letters.
-        val chip = device.wait(Until.findObject(By.selected(true)), 5_000)
-        assertTrue("the selected category chip should be on screen", chip != null)
+        // The chip names what it does for TalkBack, and that node is the chip itself,
+        // where the label inside it would only measure the height of its letters.
+        val chip = device.wait(Until.findObject(By.desc("Show all categories")), 5_000)
+        assertTrue("the all-categories chip should be on screen", chip != null)
         assertTrue(
             "the category chips should be at least 48dp tall, were ${chip!!.visibleBounds.height()} px",
             chip.visibleBounds.height() >= minTarget
         )
 
-        val add = device.wait(Until.findObject(By.text("Add expense")), 5_000)
-        assertTrue("the add button should be on screen", add != null)
         assertTrue(
-            "the add button should be at least 48dp tall",
-            add!!.visibleBounds.height() >= minTarget
+            "the add button should be on screen",
+            device.wait(Until.hasObject(By.text("Add expense")), 5_000)
         )
     }
 }

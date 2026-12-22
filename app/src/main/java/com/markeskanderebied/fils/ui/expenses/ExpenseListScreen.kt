@@ -390,7 +390,9 @@ private fun CategoryFilterRow(selected: Category?, onSelect: (Category?) -> Unit
         FilterChip(
             selected = selected == null,
             onClick = { onSelect(null) },
-            modifier = Modifier.height(48.dp),
+            modifier = Modifier
+                .height(48.dp)
+                .semantics { contentDescription = "Show all categories" },
             label = { Text("All") }
         )
         Category.entries.forEach { category ->
