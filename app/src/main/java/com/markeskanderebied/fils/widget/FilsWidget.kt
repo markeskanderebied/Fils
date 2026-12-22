@@ -16,6 +16,8 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.padding
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -45,6 +47,7 @@ private fun WidgetContent(summary: WidgetSummary) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
+            .semantics { contentDescription = summary.spokenLabel }
             .background(ColorProvider(Color(0xFF0F2A22)))
             .padding(12.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically

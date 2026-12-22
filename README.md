@@ -91,6 +91,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **One dialog for add and edit.** `ExpenseEditorDialog` takes an optional initial expense. Pass null to add, pass a row to edit; an edit keeps the stored date, a new expense is stamped with the current time.
 
+**The list is usable without looking.** Every control says what it does: the month arrows read "Previous month" and "Next month", a row's delete button says "Delete Coffee at 30 North" rather than a bare "Delete", and the widget reads as one sentence instead of three loose labels. Touch targets are at least 48dp, and `AccessibilityTest` checks those descriptions and sizes on the emulator, so a regression fails the build.
+
 **Colour follows the phone.** Both a light and a dark scheme are declared, and from Android 12 the wallpaper supplies the palette through Material You; older phones and anyone who turns dynamic colour off get the app's own green. The window theme has a night variant too, so a dark-mode launch never flashes white before Compose draws. The emulator test takes a dark screenshot and fails if the pixels are not dark, which is how the dark theme is checked rather than assumed.
 
 **Empty and broken are different screens.** A window with no rows says which window it is and offers the way out of whatever filter emptied it, so a quiet past month never reads like a broken one. A read that throws never leaves a spinner behind: the window shows what went wrong and a Try again button, and the failed read ends the flow instead of hiding it.
@@ -111,9 +113,10 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
 - `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run
+- `AccessibilityTest` - on the emulator: every delete button names its expense, the month arrows say which way they go, and the chips, the add button and the delete button are at least 48dp tall
 - `ScreenshotTest` - on that same emulator, opens the list, the add dialog, an empty month and the same list in dark mode, fails if any of them does not render or if the dark screen comes out light, and saves all four screens for the README
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
-- `WidgetSummaryTest` - the widget's total and top category, including an empty month
+- `WidgetSummaryTest` - the widget's total and top category, including an empty month, and the one sentence it reads out to a screen reader
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
 - `ExpenseSearchTest` - the search matches titles and notes, ignores case and surrounding spaces, and a blank query matches everything
 - `ExpenseCsvTest` / `BuildMonthCsvUseCaseTest` - the CSV header, ordering, amount and date formats, quoting, and that only the requested month is exported
@@ -146,3 +149,4 @@ The badge at the top is that workflow.
 - [x] Screenshots in the README, captured during the CI run
 - [x] Empty and error states
 - [x] Dark theme, with the wallpaper's colours on Android 12 and up
+- [x] Accessibility pass: descriptions, labels and 48dp touch targets

@@ -31,6 +31,21 @@ class WidgetSummaryTest {
     }
 
     @Test
+    fun `the widget reads as one sentence for a screen reader`() {
+        assertEquals(
+            "Spent this month: 0.00 EGP",
+            WidgetSummary.of(0L, emptyList()).spokenLabel
+        )
+        assertEquals(
+            "Spent this month: 180.00 EGP. Top: Food 150.00 EGP",
+            WidgetSummary.of(
+                totalMinor = 18_000L,
+                totals = listOf(CategoryTotal(Category.FOOD, 15_000L))
+            ).spokenLabel
+        )
+    }
+
+    @Test
     fun `a single category is the top category`() {
         val summary = WidgetSummary.of(
             totalMinor = 24_500L,

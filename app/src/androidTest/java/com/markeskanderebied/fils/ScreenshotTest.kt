@@ -70,7 +70,7 @@ class ScreenshotTest {
         // The demo data only fills the current month, so stepping back one month shows
         // the empty state, which is worth a picture of its own.
         device.pressBack()
-        clickTextOrCorner("Prev", 1, 12)
+        click("Prev", "Previous month", 1, 12)
         assertTrue(
             "an empty month should say so",
             device.wait(Until.hasObject(By.textContains("Nothing in")), 10_000)
@@ -78,7 +78,7 @@ class ScreenshotTest {
         capture("03-empty-month.png")
 
         // Back to the current month, so the dark picture is the same screen as the first.
-        clickTextOrCorner("Next", 11, 12)
+        click("Next", "Next month", 11, 12)
 
         device.executeShellCommand("cmd uimode night yes")
         try {
@@ -93,9 +93,10 @@ class ScreenshotTest {
         }
     }
 
-    /** Taps a button by its text, or the given twelfth of the screen if the text is hidden. */
-    private fun clickTextOrCorner(text: String, twelfthFromLeft: Int, twelfths: Int) {
-        val button = device.wait(Until.findObject(By.text(text)), 5_000)
+    /** Taps a button by its description or its text, or by the given twelfth if both hide. */
+    private fun click(text: String, description: String, twelfthFromLeft: Int, twelfths: Int) {
+        val button = device.wait(Until.findObject(By.desc(description)), 3_000)
+            ?: device.wait(Until.findObject(By.text(text)), 3_000)
         if (button != null) {
             button.click()
         } else {

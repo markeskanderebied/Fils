@@ -12,6 +12,17 @@ data class WidgetSummary(
     val totalFormatted: String,
     val topCategoryLine: String?
 ) {
+    /**
+     * The whole widget as one sentence for TalkBack. The three lines on screen read as
+     * three separate labels otherwise, which turns a two-second glance into a puzzle.
+     */
+    val spokenLabel: String
+        get() = if (topCategoryLine == null) {
+            "Spent this month: $totalFormatted"
+        } else {
+            "Spent this month: $totalFormatted. $topCategoryLine"
+        }
+
     companion object {
         fun of(totalMinor: Long, totals: List<CategoryTotal>): WidgetSummary {
             val top = totals.maxByOrNull { it.totalMinor }
