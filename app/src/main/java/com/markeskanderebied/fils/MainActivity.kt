@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.LayoutDirection
 import java.util.Locale
 import com.markeskanderebied.fils.ui.expenses.ExpenseListScreen
@@ -53,7 +52,6 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalContext provides localized,
                 LocalConfiguration provides localized.resources.configuration,
-                LocalResources provides localized.resources,
                 LocalLayoutDirection provides layoutDirection
             ) {
                 FilsTheme(dynamicColor = !fixedPalette) {
