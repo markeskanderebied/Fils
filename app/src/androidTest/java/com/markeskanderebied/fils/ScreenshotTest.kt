@@ -93,6 +93,9 @@ class ScreenshotTest {
         }
 
         // Arabic, to show that the layout mirrors and the words come from resources.
+        // The app is stopped first: a running task would take the intent itself instead
+        // of a fresh activity reading the language from it.
+        device.executeShellCommand("am force-stop com.markeskanderebied.fils")
         context.startActivity(
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
