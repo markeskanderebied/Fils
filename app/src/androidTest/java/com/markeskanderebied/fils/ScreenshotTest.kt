@@ -91,6 +91,26 @@ class ScreenshotTest {
         } finally {
             device.executeShellCommand("cmd uimode night no")
         }
+
+        // Arabic, to show that the layout mirrors and the words come from resources.
+        context.startActivity(
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(MainActivity.EXTRA_FIXED_PALETTE, true)
+                .putExtra(MainActivity.EXTRA_LANGUAGE, "ar")
+        )
+        assertTrue(
+            "the Arabic list should render",
+            device.wait(Until.hasObject(By.text("المصروف هذا الشهر")), 15_000)
+        )
+        val back = device.findObject(By.desc("الشهر السابق"))
+        assertTrue("the Arabic list should have its month arrows", back != null)
+        assertTrue(
+            "the back arrow should sit on the right in Arabic, was at ${back!!.visibleBounds.centerX()}",
+            back.visibleBounds.centerX() > device.displayWidth / 2
+        )
+        capture("05-arabic.png")
+
     }
 
     /** Taps a button by its description or its text, or by the given twelfth if both hide. */
