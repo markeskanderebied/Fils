@@ -19,6 +19,7 @@ import com.markeskanderebied.fils.domain.usecase.RestoreExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.SetBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.UpdateExpenseUseCase
 import com.markeskanderebied.fils.ui.expenses.ExpenseListViewModel
+import com.markeskanderebied.fils.ui.expenses.SummaryKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -75,7 +76,7 @@ class ExpenseListViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.expenses.isEmpty())
         assertEquals("0.00 EGP", state.summaryTotalFormatted)
-        assertEquals("Spent this month", state.summaryLabel)
+        assertEquals(SummaryKind.SPENT, state.summaryKind)
         assertNull(state.budget)
         assertTrue(!state.isLoading)
         collector.cancel()
@@ -200,7 +201,7 @@ class ExpenseListViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(Category.TRANSPORT, state.selectedCategory)
         assertEquals("Taxi", state.expenses.single().title)
-        assertEquals("Transport this month", state.summaryLabel)
+        assertEquals(SummaryKind.CATEGORY, state.summaryKind)
         assertEquals("30.00 EGP", state.summaryTotalFormatted)
         assertEquals(1, state.summaryExpenseCount)
         collector.cancel()
@@ -226,7 +227,7 @@ class ExpenseListViewModelTest {
         val state = viewModel.uiState.value
         assertNull(state.selectedCategory)
         assertEquals(2, state.expenses.size)
-        assertEquals("Spent this month", state.summaryLabel)
+        assertEquals(SummaryKind.SPENT, state.summaryKind)
         assertEquals("155.00 EGP", state.summaryTotalFormatted)
         collector.cancel()
     }
@@ -247,7 +248,7 @@ class ExpenseListViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.expenses.isEmpty())
-        assertEquals("Health this month", state.summaryLabel)
+        assertEquals(SummaryKind.CATEGORY, state.summaryKind)
         assertEquals("0.00 EGP", state.summaryTotalFormatted)
         assertEquals(0, state.summaryExpenseCount)
         collector.cancel()
@@ -487,7 +488,7 @@ class ExpenseListViewModelTest {
         val state = viewModel.uiState.value
         assertEquals("lunch", state.searchQuery)
         assertEquals("Lunch with Sara", state.expenses.single().title)
-        assertEquals("Matching this month", state.summaryLabel)
+        assertEquals(SummaryKind.MATCHING, state.summaryKind)
         assertEquals("125.00 EGP", state.summaryTotalFormatted)
         assertEquals(1, state.summaryExpenseCount)
         collector.cancel()
@@ -512,7 +513,7 @@ class ExpenseListViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(2, state.expenses.size)
-        assertEquals("Spent this month", state.summaryLabel)
+        assertEquals(SummaryKind.SPENT, state.summaryKind)
         assertEquals("155.00 EGP", state.summaryTotalFormatted)
         collector.cancel()
     }
@@ -533,7 +534,7 @@ class ExpenseListViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.expenses.isEmpty())
-        assertEquals("Matching this month", state.summaryLabel)
+        assertEquals(SummaryKind.MATCHING, state.summaryKind)
         assertEquals("0.00 EGP", state.summaryTotalFormatted)
         assertEquals(0, state.summaryExpenseCount)
         collector.cancel()
@@ -558,7 +559,7 @@ class ExpenseListViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals("Coffee", state.expenses.single().title)
-        assertEquals("Food this month", state.summaryLabel)
+        assertEquals(SummaryKind.CATEGORY, state.summaryKind)
         assertEquals("25.00 EGP", state.summaryTotalFormatted)
         collector.cancel()
     }
@@ -616,8 +617,8 @@ class ExpenseListViewModelTest {
         assertEquals("500.00 EGP", state.summaryTotalFormatted)
         assertEquals(range.startMillis, state.periodStartMillis)
         assertEquals(range.endMillisExclusive, state.periodEndMillisExclusive)
-        assertTrue(state.summaryLabel != "Spent this month")
-        assertTrue(state.summaryLabel.startsWith("Spent "))
+        assertEquals(SummaryKind.SPENT, state.summaryKind)
+        assertTrue(!state.isCurrentMonth)
         collector.cancel()
     }
 
@@ -633,12 +634,12 @@ class ExpenseListViewModelTest {
         val range = MonthBounds.of(lastMonthMoment)
         viewModel.setPeriod(range.startMillis, range.endMillisExclusive)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.summaryLabel != "Spent this month")
+        assertTrue(!viewModel.uiState.value.isCurrentMonth)
 
         viewModel.useCurrentMonth()
         advanceUntilIdle()
 
-        assertEquals("Spent this month", viewModel.uiState.value.summaryLabel)
+        assertEquals(SummaryKind.SPENT, viewModel.uiState.value.summaryKind)
         assertEquals(
             MonthBounds.current().startMillis,
             viewModel.uiState.value.periodStartMillis
@@ -846,7 +847,7 @@ class ExpenseListViewModelTest {
         advanceUntilIdle()
 
         val broken = viewModel.uiState.value
-        assertEquals(FakeExpenseRepository.READ_FAILURE, broken.loadError)
+        assertTrue(broken.loadFailed)
         assertTrue(broken.expenses.isEmpty())
         assertTrue(!broken.isLoading)
         assertTrue(broken.isCurrentMonth)
@@ -856,7 +857,7 @@ class ExpenseListViewModelTest {
         advanceUntilIdle()
 
         val healed = viewModel.uiState.value
-        assertNull(healed.loadError)
+        assertTrue(!healed.loadFailed)
         assertTrue(healed.expenses.isEmpty())
         assertEquals("0.00 EGP", healed.summaryTotalFormatted)
         collector.cancel()
@@ -875,7 +876,7 @@ class ExpenseListViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.expenses.isEmpty())
-        assertNull(state.loadError)
+        assertTrue(!state.loadFailed)
         assertTrue(!state.isCurrentMonth)
         assertEquals(
             PeriodLabels.month(
@@ -884,7 +885,7 @@ class ExpenseListViewModelTest {
             state.periodTitle
         )
         // The card names the month instead of spelling out the dates it covers.
-        assertEquals("Spent in ${state.periodTitle}", state.summaryLabel)
+        assertEquals(SummaryKind.SPENT, state.summaryKind)
         collector.cancel()
     }
 

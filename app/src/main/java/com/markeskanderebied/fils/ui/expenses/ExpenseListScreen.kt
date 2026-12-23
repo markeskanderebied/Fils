@@ -46,12 +46,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.markeskanderebied.fils.R
 import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
@@ -76,10 +79,14 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Fils") },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    TextButton(onClick = { showRangeDialog = true }) { Text("Range") }
-                    TextButton(onClick = viewModel::requestCsvExport) { Text("Export") }
+                    TextButton(onClick = { showRangeDialog = true }) {
+                        Text(stringResource(R.string.action_range))
+                    }
+                    TextButton(onClick = viewModel::requestCsvExport) {
+                        Text(stringResource(R.string.action_export))
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -88,7 +95,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                text = { Text("Add expense") },
+                text = { Text(stringResource(R.string.action_add_expense)) },
                 icon = {},
                 onClick = { showAddDialog = true }
             )
@@ -106,10 +113,9 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                 onPrevious = viewModel::previousMonth,
                 onNext = viewModel::nextMonth
             )
-            val loadError = state.loadError
-            if (loadError == null) {
+            if (!state.loadFailed) {
                 MonthSummaryCard(
-                    label = state.summaryLabel,
+                    label = summaryLabel(state),
                     totalFormatted = state.summaryTotalFormatted,
                     expenseCount = state.summaryExpenseCount,
                     budget = state.budget,
@@ -121,7 +127,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     value = state.searchQuery,
                     onValueChange = viewModel::updateSearchQuery,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search this month") },
+                    label = { Text(stringResource(R.string.search_this_month)) },
                     singleLine = true
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -139,10 +145,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     CircularProgressIndicator()
                 }
 
-                loadError != null -> LoadErrorState(
-                    message = loadError,
-                    onRetry = viewModel::retry
-                )
+                state.loadFailed -> LoadErrorState(onRetry = viewModel::retry)
 
                 state.expenses.isEmpty() -> EmptyState(
                     periodTitle = state.periodTitle,
@@ -205,8 +208,8 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
     LaunchedEffect(undo) {
         val deleted = undo ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
-            message = "${deleted.title} deleted",
-            actionLabel = "Undo",
+            message = context.getString(R.string.deleted_message, deleted.title),
+            actionLabel = context.getString(R.string.action_undo),
             duration = SnackbarDuration.Short
         )
         if (result == SnackbarResult.ActionPerformed) {
@@ -219,8 +222,10 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
     if (deleting != null) {
         AlertDialog(
             onDismissRequest = { deletingId = null },
-            title = { Text("Delete this expense?") },
-            text = { Text("${deleting.title} will be removed. You can undo straight after.") },
+            title = { Text(stringResource(R.string.delete_title)) },
+            text = {
+                Text(stringResource(R.string.delete_body, deleting.title))
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -228,11 +233,13 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                         deletingId = null
                     }
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deletingId = null }) { Text("Keep") }
+                TextButton(onClick = { deletingId = null }) {
+                    Text(stringResource(R.string.action_keep))
+                }
             }
         )
     }
@@ -268,13 +275,50 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
 
     val error = state.error
     if (error != null) {
+        val message = stringResource(
+            when (error) {
+                UiError.LOAD -> R.string.error_load
+                UiError.SAVE_EXPENSE -> R.string.error_save_expense
+                UiError.UPDATE_EXPENSE -> R.string.error_update_expense
+                UiError.RESTORE_EXPENSE -> R.string.error_restore_expense
+                UiError.SAVE_BUDGET -> R.string.error_save_budget
+                UiError.CSV -> R.string.error_csv
+            }
+        )
         AlertDialog(
             onDismissRequest = viewModel::dismissError,
             confirmButton = {
-                TextButton(onClick = viewModel::dismissError) { Text("OK") }
+                TextButton(onClick = viewModel::dismissError) {
+                    Text(stringResource(R.string.action_ok))
+                }
             },
-            text = { Text(error) }
+            text = { Text(message) }
         )
+    }
+}
+
+/** The card's wording, in the phone's language, from what the state is counting. */
+@Composable
+private fun summaryLabel(state: ExpenseListUiState): String = when (state.summaryKind) {
+    SummaryKind.SPENT -> if (state.isCurrentMonth) {
+        stringResource(R.string.summary_spent_this_month)
+    } else {
+        stringResource(R.string.summary_spent_in, state.periodTitle)
+    }
+
+    SummaryKind.CATEGORY -> {
+        val name = state.selectedCategory?.labelText().orEmpty()
+        if (state.isCurrentMonth) {
+            stringResource(R.string.summary_category_this_month, name)
+        } else {
+            stringResource(R.string.summary_category_in, name, state.periodTitle)
+        }
+    }
+
+    SummaryKind.MATCHING -> if (state.isCurrentMonth) {
+        stringResource(R.string.summary_matching_this_month)
+    } else {
+        stringResource(R.string.summary_matching_in, state.periodTitle)
     }
 }
 
@@ -285,6 +329,8 @@ private fun PeriodBar(
     onPrevious: () -> Unit,
     onNext: () -> Unit
 ) {
+    val previousDescription = stringResource(R.string.action_previous_month)
+    val nextDescription = stringResource(R.string.action_next_month)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -293,8 +339,8 @@ private fun PeriodBar(
             onClick = onPrevious,
             modifier = Modifier
                 .heightIn(min = 48.dp)
-                .semantics { contentDescription = "Previous month" }
-        ) { Text("Prev") }
+                .semantics { contentDescription = previousDescription }
+        ) { Text(stringResource(R.string.label_previous)) }
         Text(
             text = title,
             modifier = Modifier.weight(1f),
@@ -306,8 +352,8 @@ private fun PeriodBar(
             enabled = canGoForward,
             modifier = Modifier
                 .heightIn(min = 48.dp)
-                .semantics { contentDescription = "Next month" }
-        ) { Text("Next") }
+                .semantics { contentDescription = nextDescription }
+        ) { Text(stringResource(R.string.label_next)) }
     }
 }
 
@@ -338,13 +384,22 @@ private fun MonthSummaryCard(
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
-                        text = if (expenseCount == 1) "1 expense" else "$expenseCount expenses",
+                        text = pluralStringResource(
+                            R.plurals.expense_count,
+                            expenseCount,
+                            expenseCount
+                        ),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
                 if (canSetBudget) {
                     TextButton(onClick = onSetBudget) {
-                        Text(if (budget == null) "Set budget" else "Edit budget")
+                        Text(
+                            stringResource(
+                                if (budget == null) R.string.action_set_budget
+                                else R.string.action_edit_budget
+                            )
+                        )
                     }
                 }
             }
@@ -361,9 +416,17 @@ private fun MonthSummaryCard(
                 )
                 Text(
                     text = if (budget.isOverBudget) {
-                        "${budget.remainingFormatted} over the ${budget.limitFormatted} budget"
+                        stringResource(
+                            R.string.budget_over,
+                            budget.remainingFormatted,
+                            budget.limitFormatted
+                        )
                     } else {
-                        "${budget.remainingFormatted} left of ${budget.limitFormatted}"
+                        stringResource(
+                            R.string.budget_left,
+                            budget.remainingFormatted,
+                            budget.limitFormatted
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (budget.isOverBudget) {
@@ -381,6 +444,7 @@ private fun MonthSummaryCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CategoryFilterRow(selected: Category?, onSelect: (Category?) -> Unit) {
+    val allCategories = stringResource(R.string.action_show_all_categories)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -392,15 +456,15 @@ private fun CategoryFilterRow(selected: Category?, onSelect: (Category?) -> Unit
             onClick = { onSelect(null) },
             modifier = Modifier
                 .height(48.dp)
-                .semantics { contentDescription = "Show all categories" },
-            label = { Text("All") }
+                .semantics { contentDescription = allCategories },
+            label = { Text(stringResource(R.string.chip_all)) }
         )
         Category.entries.forEach { category ->
             FilterChip(
                 selected = selected == category,
                 onClick = { onSelect(category) },
                 modifier = Modifier.height(48.dp),
-                label = { Text(category.label) }
+                label = { Text(category.labelText()) }
             )
         }
     }
@@ -408,10 +472,14 @@ private fun CategoryFilterRow(selected: Category?, onSelect: (Category?) -> Unit
 
 @Composable
 private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val deleteDescription = stringResource(R.string.action_delete_named, expense.title)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "Edit", onClick = onEdit)
+            .clickable(
+                onClickLabel = stringResource(R.string.action_edit),
+                onClick = onEdit
+            )
     ) {
         Row(
             modifier = Modifier
@@ -422,7 +490,7 @@ private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Uni
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = expense.title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "${expense.category.label} - tap to edit",
+                    text = stringResource(R.string.row_hint, expense.category.labelText()),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -434,8 +502,8 @@ private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Uni
                 onClick = onDelete,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .semantics { contentDescription = "Delete ${expense.title}" }
-            ) { Text("Delete") }
+                    .semantics { contentDescription = deleteDescription }
+            ) { Text(stringResource(R.string.action_delete)) }
         }
     }
 }
@@ -456,14 +524,18 @@ private fun EmptyState(
     onBackToThisMonth: () -> Unit
 ) {
     val title = when {
-        query.isNotBlank() -> "Nothing matches \"$query\" in $periodTitle"
-        category != null -> "No ${category.label} expenses in $periodTitle"
-        else -> "Nothing in $periodTitle yet"
+        query.isNotBlank() -> stringResource(R.string.empty_matches, query, periodTitle)
+        category != null -> stringResource(
+            R.string.empty_category,
+            category.labelText(),
+            periodTitle
+        )
+        else -> stringResource(R.string.empty_window, periodTitle)
     }
     val hint = when {
-        query.isNotBlank() -> "Try a different word, or clear the search."
-        category != null -> "Show every category to see what is in $periodTitle."
-        else -> "Tap Add expense and the total starts here."
+        query.isNotBlank() -> stringResource(R.string.empty_matches_hint)
+        category != null -> stringResource(R.string.empty_category_hint, periodTitle)
+        else -> stringResource(R.string.empty_window_hint)
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -480,13 +552,19 @@ private fun EmptyState(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (query.isNotBlank()) {
-                    TextButton(onClick = onClearSearch) { Text("Clear search") }
+                    TextButton(onClick = onClearSearch) {
+                        Text(stringResource(R.string.action_clear_search))
+                    }
                 }
                 if (category != null) {
-                    TextButton(onClick = onShowAllCategories) { Text("Show all categories") }
+                    TextButton(onClick = onShowAllCategories) {
+                        Text(stringResource(R.string.action_show_all_categories))
+                    }
                 }
                 if (!isCurrentMonth) {
-                    TextButton(onClick = onBackToThisMonth) { Text("Back to this month") }
+                    TextButton(onClick = onBackToThisMonth) {
+                        Text(stringResource(R.string.action_back_to_this_month))
+                    }
                 }
             }
         }
@@ -498,22 +576,22 @@ private fun EmptyState(
  * message the database gave and a way back in, rather than a list that looks empty.
  */
 @Composable
-private fun LoadErrorState(message: String, onRetry: () -> Unit) {
+private fun LoadErrorState(onRetry: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Could not read this period",
+                text = stringResource(R.string.load_error_title),
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = message,
+                text = stringResource(R.string.load_error_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp)
             )
             Button(onClick = onRetry, modifier = Modifier.padding(top = 12.dp)) {
-                Text("Try again")
+                Text(stringResource(R.string.action_try_again))
             }
         }
     }

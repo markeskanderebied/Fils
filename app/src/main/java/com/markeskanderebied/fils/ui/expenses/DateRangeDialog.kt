@@ -18,7 +18,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.markeskanderebied.fils.R
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -48,36 +50,38 @@ fun DateRangeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Date range") },
+        title = { Text(stringResource(R.string.title_date_range)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BoundRow(
-                    label = "From",
+                    label = stringResource(R.string.label_from),
                     value = formatDay(start),
                     onClick = { picking = Bound.START }
                 )
                 BoundRow(
-                    label = "To",
+                    label = stringResource(R.string.label_to),
                     value = formatDay(endExclusive - 1L),
                     onClick = { picking = Bound.END }
                 )
                 if (!isValid) {
                     Text(
-                        text = "The end has to be on or after the start",
+                        text = stringResource(R.string.range_invalid),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                TextButton(onClick = onUseCurrentMonth) { Text("Back to this month") }
+                TextButton(onClick = onUseCurrentMonth) {
+                    Text(stringResource(R.string.action_back_to_this_month))
+                }
             }
         },
         confirmButton = {
             TextButton(enabled = isValid, onClick = { onApply(start, endExclusive) }) {
-                Text("Apply")
+                Text(stringResource(R.string.action_apply))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 
@@ -102,11 +106,13 @@ fun DateRangeDialog(
                         picking = null
                     }
                 ) {
-                    Text("OK")
+                    Text(stringResource(R.string.action_ok))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { picking = null }) { Text("Cancel") }
+                TextButton(onClick = { picking = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             }
         ) {
             DatePicker(state = pickerState)
@@ -119,7 +125,7 @@ private fun BoundRow(label: String, value: String, onClick: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text = label, modifier = Modifier.weight(1f))
         Text(text = value)
-        TextButton(onClick = onClick) { Text("Change") }
+        TextButton(onClick = onClick) { Text(stringResource(R.string.action_change)) }
     }
 }
 

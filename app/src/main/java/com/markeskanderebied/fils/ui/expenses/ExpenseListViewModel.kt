@@ -50,6 +50,12 @@ data class BudgetUiState(
     val isOverBudget: Boolean
 )
 
+/** What the summary card is counting: the window, one category in it, or a search. */
+enum class SummaryKind { SPENT, CATEGORY, MATCHING }
+
+/** Something the screen has to tell the user about, in the phone's language. */
+enum class UiError { LOAD, SAVE_EXPENSE, UPDATE_EXPENSE, RESTORE_EXPENSE, SAVE_BUDGET, CSV }
+
 /** One bar of the period breakdown. */
 data class CategoryBreakdownItem(
     val category: Category,
@@ -72,7 +78,8 @@ data class ExpenseListUiState(
     val canGoForward: Boolean = false,
     /** True while the window on screen is the current month. */
     val isCurrentMonth: Boolean = true,
-    val summaryLabel: String = "Spent this month",
+    /** Which wording the card needs; the screen turns it into the phone's language. */
+    val summaryKind: SummaryKind = SummaryKind.SPENT,
     val summaryTotalFormatted: String = MoneyFormatter.format(0L),
     val summaryExpenseCount: Int = 0,
     val budget: BudgetUiState? = null,
@@ -82,9 +89,9 @@ data class ExpenseListUiState(
     val breakdown: List<CategoryBreakdownItem> = emptyList(),
     val isLoading: Boolean = true,
     /** Set when the window could not be read; the list steps aside for a retry. */
-    val loadError: String? = null,
+    val loadFailed: Boolean = false,
     /** Set when a write was rejected; the screen shows it in a dialog. */
-    val error: String? = null
+    val error: UiError? = null
 )
 
 /** The rows of one window and its totals, or the reason they could not be read. */
@@ -98,7 +105,7 @@ private data class PeriodSnapshot(
     val budgets: List<MonthlyBudget>
 ) : PeriodData
 
-private data class PeriodFailure(val message: String) : PeriodData
+private data object PeriodFailure : PeriodData
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -116,7 +123,7 @@ class ExpenseListViewModel @Inject constructor(
     private val restoreExpenseUseCase: RestoreExpenseUseCase
 ) : ViewModel() {
 
-    private val errorFlow = MutableStateFlow<String?>(null)
+    private val errorFlow = MutableStateFlow<UiError?>(null)
     private val categoryFilter = MutableStateFlow<Category?>(null)
     private val searchQuery = MutableStateFlow("")
 
@@ -153,9 +160,7 @@ class ExpenseListViewModel @Inject constructor(
                 .map<PeriodSnapshot, PeriodData> { it }
                 // A read that throws ends this flow, so the screen keeps the message and
                 // retry() starts a fresh one instead of leaving a spinner forever.
-                .catch { failure ->
-                    emit(PeriodFailure(failure.message ?: "Could not read your expenses"))
-                }
+                .catch { emit(PeriodFailure) }
         }
 
     /** The two things the user can narrow the period with, kept together for combine. */
@@ -184,8 +189,6 @@ class ExpenseListViewModel @Inject constructor(
             periodLabel
         }
         val canGoForward = windowMonthStart.startMillis < currentMonth.startMillis
-        // A window that is not this month reads by its name, not by the dates it covers.
-        val spentLabel = if (isCurrentMonth) "this month" else "in $periodTitle"
 
         when (val current = data) {
             is PeriodFailure -> ExpenseListUiState(
@@ -196,9 +199,9 @@ class ExpenseListViewModel @Inject constructor(
                 periodTitle = periodTitle,
                 canGoForward = canGoForward,
                 isCurrentMonth = isCurrentMonth,
-                summaryLabel = "Spent $spentLabel",
+                summaryKind = SummaryKind.SPENT,
                 isLoading = false,
-                loadError = current.message,
+                loadFailed = true,
                 error = error
             )
 
@@ -221,10 +224,10 @@ class ExpenseListViewModel @Inject constructor(
                     periodTitle = periodTitle,
                     canGoForward = canGoForward,
                     isCurrentMonth = isCurrentMonth,
-                    summaryLabel = when {
-                        category != null -> "${category.label} $spentLabel"
-                        query.isNotBlank() -> "Matching $spentLabel"
-                        else -> "Spent $spentLabel"
+                    summaryKind = when {
+                        category != null -> SummaryKind.CATEGORY
+                        query.isNotBlank() -> SummaryKind.MATCHING
+                        else -> SummaryKind.SPENT
                     },
                     // The unfiltered total comes from SQLite; a filtered one is the sum
                     // of the rows already on screen, so the card and the list can never
@@ -297,7 +300,7 @@ class ExpenseListViewModel @Inject constructor(
     /** Pass null to remove the budget of the category the list is filtered to. */
     fun saveBudget(amountMinor: Long?) {
         val category = categoryFilter.value ?: return
-        submit("Could not save that budget") {
+        submit(UiError.SAVE_BUDGET) {
             if (amountMinor == null) {
                 clearBudgetUseCase(category)
             } else {
@@ -307,10 +310,10 @@ class ExpenseListViewModel @Inject constructor(
     }
 
     fun add(draft: ExpenseDraft) =
-        submit("Could not save that expense") { addExpenseUseCase(draft) }
+        submit(UiError.SAVE_EXPENSE) { addExpenseUseCase(draft) }
 
     fun update(expense: Expense, draft: ExpenseDraft) =
-        submit("Could not update that expense") { updateExpenseUseCase(expense.id, draft) }
+        submit(UiError.UPDATE_EXPENSE) { updateExpenseUseCase(expense.id, draft) }
 
     fun delete(expense: Expense) {
         viewModelScope.launch {
@@ -323,7 +326,7 @@ class ExpenseListViewModel @Inject constructor(
     fun undoDelete() {
         val expense = undoFlow.value ?: return
         undoFlow.value = null
-        submit("Could not bring that expense back") { restoreExpenseUseCase(expense) }
+        submit(UiError.RESTORE_EXPENSE) { restoreExpenseUseCase(expense) }
     }
 
     /** The screen calls this when the offer to undo has gone away. */
@@ -335,9 +338,7 @@ class ExpenseListViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { buildMonthCsvUseCase(period.value) }
                 .onSuccess { export -> shareEventFlow.value = export }
-                .onFailure { failure ->
-                    errorFlow.value = failure.message ?: "Could not build the CSV"
-                }
+                .onFailure { errorFlow.value = UiError.CSV }
         }
     }
 
@@ -350,11 +351,9 @@ class ExpenseListViewModel @Inject constructor(
     }
 
     /** Runs a write in the view model scope and surfaces any rejection to the screen. */
-    private fun submit(fallbackMessage: String, write: suspend () -> Result<*>) {
+    private fun submit(failure: UiError, write: suspend () -> Result<*>) {
         viewModelScope.launch {
-            write().onFailure { failure ->
-                errorFlow.value = failure.message ?: fallbackMessage
-            }
+            write().onFailure { errorFlow.value = failure }
         }
     }
 

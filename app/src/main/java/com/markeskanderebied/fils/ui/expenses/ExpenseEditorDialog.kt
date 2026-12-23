@@ -19,8 +19,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.markeskanderebied.fils.R
 import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
@@ -52,28 +54,36 @@ fun ExpenseEditorDialog(
     } else {
         ExpenseFormValidation.amountError(amount)
     }
+    val titleErrorMessage = titleError?.let { stringResource(it) }
+    val amountErrorMessage = amountError?.let { stringResource(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "New expense" else "Edit expense") },
+        title = {
+            Text(
+                stringResource(
+                    if (initial == null) R.string.title_new_expense else R.string.title_edit_expense
+                )
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("What was it for?") },
+                    label = { Text(stringResource(R.string.label_expense_title)) },
                     singleLine = true,
-                    isError = titleError != null,
-                    supportingText = titleError?.let { message -> { Text(message) } }
+                    isError = titleErrorMessage != null,
+                    supportingText = titleErrorMessage?.let { message -> { Text(message) } }
                 )
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it },
-                    label = { Text("Amount (EGP)") },
+                    label = { Text(stringResource(R.string.label_amount)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError = amountError != null,
-                    supportingText = amountError?.let { message -> { Text(message) } }
+                    isError = amountErrorMessage != null,
+                    supportingText = amountErrorMessage?.let { message -> { Text(message) } }
                 )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -84,7 +94,7 @@ fun ExpenseEditorDialog(
                             selected = category == option,
                             onClick = { category = option },
                             modifier = Modifier.height(48.dp),
-                            label = { Text(option.label) }
+                            label = { Text(option.labelText()) }
                         )
                     }
                 }
@@ -109,11 +119,11 @@ fun ExpenseEditorDialog(
                     }
                 }
             ) {
-                Text("Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

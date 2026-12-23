@@ -15,7 +15,8 @@ object PeriodLabels {
     fun format(
         startMillis: Long,
         endMillisExclusive: Long,
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = TimeZone.getDefault(),
+        locale: Locale = Locale.getDefault()
     ): String {
         val first = Calendar.getInstance(timeZone).apply { timeInMillis = startMillis }
         val last = Calendar.getInstance(timeZone).apply { timeInMillis = endMillisExclusive - 1L }
@@ -24,13 +25,17 @@ object PeriodLabels {
         } else {
             "d MMM yyyy"
         }
-        val format = SimpleDateFormat(pattern, Locale.US).apply { this.timeZone = timeZone }
+        val format = SimpleDateFormat(pattern, locale).apply { this.timeZone = timeZone }
         return "${format.format(Date(first.timeInMillis))} - ${format.format(Date(last.timeInMillis))}"
     }
 
     /** The month a moment falls in, for the title above the list: "December 2026". */
-    fun month(epochMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): String =
-        SimpleDateFormat("MMMM yyyy", Locale.US)
+    fun month(
+        epochMillis: Long,
+        timeZone: TimeZone = TimeZone.getDefault(),
+        locale: Locale = Locale.getDefault()
+    ): String =
+        SimpleDateFormat("MMMM yyyy", locale)
             .apply { this.timeZone = timeZone }
             .format(Date(epochMillis))
 }

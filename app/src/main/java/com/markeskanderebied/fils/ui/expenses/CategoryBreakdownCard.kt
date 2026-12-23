@@ -17,7 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.markeskanderebied.fils.R
 
 /**
  * The month split by category, drawn as proportional bars. Nothing here needs a chart
@@ -31,7 +33,10 @@ fun CategoryBreakdownCard(items: List<CategoryBreakdownItem>) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(text = "By category", style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = stringResource(R.string.breakdown_title),
+                style = MaterialTheme.typography.titleSmall
+            )
             items.forEach { item -> BreakdownRow(item) }
         }
     }
@@ -42,12 +47,16 @@ private fun BreakdownRow(item: CategoryBreakdownItem) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = item.category.label,
+                text = item.category.labelText(),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "${item.totalFormatted} (${item.shareLabel})",
+                text = stringResource(
+                    R.string.breakdown_value,
+                    item.totalFormatted,
+                    item.shareLabel
+                ),
                 style = MaterialTheme.typography.bodySmall
             )
         }

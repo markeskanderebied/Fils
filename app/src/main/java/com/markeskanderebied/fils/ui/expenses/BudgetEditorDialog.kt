@@ -13,8 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.markeskanderebied.fils.R
 import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.Category
 
@@ -32,26 +34,26 @@ fun BudgetEditorDialog(
     var amount by rememberSaveable {
         mutableStateOf(initialAmountMinor?.let { MoneyFormatter.toEditableString(it) }.orEmpty())
     }
-    var validation by rememberSaveable { mutableStateOf<String?>(null) }
+    var validation by rememberSaveable { mutableStateOf<Int?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${category.label} budget") },
+        title = { Text(stringResource(R.string.budget_title, category.labelText())) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it },
-                    label = { Text("Budget for the month (EGP)") },
+                    label = { Text(stringResource(R.string.label_budget_amount)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 Text(
-                    text = "Leave it empty to remove the budget.",
+                    text = stringResource(R.string.budget_hint),
                     style = MaterialTheme.typography.bodySmall
                 )
                 validation?.let { message ->
-                    Text(text = message, color = MaterialTheme.colorScheme.error)
+                    Text(text = stringResource(message), color = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -61,16 +63,16 @@ fun BudgetEditorDialog(
                     val minor = MoneyFormatter.parseToMinor(amount)
                     when {
                         amount.isBlank() -> onSave(null)
-                        minor == null || minor <= 0L -> validation = "Enter an amount greater than zero"
+                        minor == null || minor <= 0L -> validation = R.string.error_not_positive
                         else -> onSave(minor)
                     }
                 }
             ) {
-                Text("Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

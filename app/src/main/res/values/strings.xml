@@ -3,4 +3,109 @@
     <string name="app_name">Fils</string>
     <string name="widget_label">Fils month total</string>
     <string name="widget_description">What you have spent this month</string>
+
+    <!-- The list -->
+    <string name="action_range">Range</string>
+    <string name="action_export">Export</string>
+    <string name="action_add_expense">Add expense</string>
+    <string name="search_this_month">Search this month</string>
+    <string name="action_previous_month">Previous month</string>
+    <string name="action_next_month">Next month</string>
+    <string name="label_previous">Prev</string>
+    <string name="label_next">Next</string>
+    <string name="action_set_budget">Set budget</string>
+    <string name="action_edit_budget">Edit budget</string>
+    <string name="budget_over">%1$s over the %2$s budget</string>
+    <string name="budget_left">%1$s left of %2$s</string>
+    <string name="action_show_all_categories">Show all categories</string>
+    <string name="chip_all">All</string>
+    <string name="row_hint">%1$s - tap to edit</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete_named">Delete %1$s</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_keep">Keep</string>
+    <string name="delete_title">Delete this expense?</string>
+    <string name="delete_body">%1$s will be removed. You can undo straight after.</string>
+    <string name="deleted_message">%1$s deleted</string>
+    <string name="action_undo">Undo</string>
+    <plurals name="expense_count">
+        <item quantity="one">%1$d expense</item>
+        <item quantity="other">%1$d expenses</item>
+    </plurals>
+
+    <!-- The summary card -->
+    <string name="summary_spent_this_month">Spent this month</string>
+    <string name="summary_spent_in">Spent in %1$s</string>
+    <string name="summary_category_this_month">%1$s this month</string>
+    <string name="summary_category_in">%1$s in %2$s</string>
+    <string name="summary_matching_this_month">Matching this month</string>
+    <string name="summary_matching_in">Matching in %1$s</string>
+
+    <!-- Nothing to show, or nothing readable -->
+    <string name="empty_matches">Nothing matches \"%1$s\" in %2$s</string>
+    <string name="empty_category">No %1$s expenses in %2$s</string>
+    <string name="empty_window">Nothing in %1$s yet</string>
+    <string name="empty_matches_hint">Try a different word, or clear the search.</string>
+    <string name="empty_category_hint">Show every category to see what is in %1$s.</string>
+    <string name="empty_window_hint">Tap Add expense and the total starts here.</string>
+    <string name="action_clear_search">Clear search</string>
+    <string name="action_back_to_this_month">Back to this month</string>
+    <string name="load_error_title">Could not read this period</string>
+    <string name="action_try_again">Try again</string>
+
+    <!-- The breakdown -->
+    <string name="breakdown_title">By category</string>
+    <string name="breakdown_value">%1$s (%2$s)</string>
+
+    <!-- The editor -->
+    <string name="title_new_expense">New expense</string>
+    <string name="title_edit_expense">Edit expense</string>
+    <string name="label_expense_title">What was it for?</string>
+    <string name="label_amount">Amount (EGP)</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Validation -->
+    <string name="error_not_a_number">Use digits only, like 42.50</string>
+    <string name="error_not_positive">Enter an amount greater than zero</string>
+    <string name="error_missing_amount">Enter an amount</string>
+    <string name="error_missing_title">Give the expense a name</string>
+
+    <!-- The budget editor -->
+    <string name="budget_title">%1$s budget</string>
+    <string name="label_budget_amount">Budget for the month (EGP)</string>
+    <string name="budget_hint">Leave it empty to remove the budget.</string>
+
+    <!-- The date range -->
+    <string name="title_date_range">Date range</string>
+    <string name="label_from">From</string>
+    <string name="label_to">To</string>
+    <string name="range_invalid">The end has to be on or after the start</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_change">Change</string>
+    <string name="action_ok">OK</string>
+
+    <!-- Sharing and the widget -->
+    <string name="share_month">Share the month</string>
+    <string name="widget_top">Top: %1$s %2$s</string>
+    <string name="widget_spoken">Spent this month: %1$s</string>
+    <string name="widget_spoken_with_top">Spent this month: %1$s. Top: %2$s %3$s</string>
+
+    <string name="load_error_hint">Try again. If it keeps happening, close the app and open it once more.</string>
+
+    <!-- What went wrong -->
+    <string name="error_load">Could not read your expenses</string>
+    <string name="error_save_expense">Could not save that expense</string>
+    <string name="error_update_expense">Could not update that expense</string>
+    <string name="error_restore_expense">Could not bring that expense back</string>
+    <string name="error_save_budget">Could not save that budget</string>
+    <string name="error_csv">Could not build the CSV</string>
+
+    <!-- Categories -->
+    <string name="category_food">Food</string>
+    <string name="category_transport">Transport</string>
+    <string name="category_bills">Bills</string>
+    <string name="category_shopping">Shopping</string>
+    <string name="category_health">Health</string>
+    <string name="category_other">Other</string>
 </resources>

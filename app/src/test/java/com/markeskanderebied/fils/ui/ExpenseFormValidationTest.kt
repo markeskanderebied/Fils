@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.ui
 
+import com.markeskanderebied.fils.R
 import com.markeskanderebied.fils.ui.expenses.ExpenseFormValidation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,36 +22,24 @@ class ExpenseFormValidationTest {
 
     @Test
     fun `letters are called out as they are typed`() {
-        assertEquals(
-            ExpenseFormValidation.NOT_A_NUMBER,
-            ExpenseFormValidation.amountError("12a")
-        )
+        assertEquals(R.string.error_not_a_number, ExpenseFormValidation.amountError("12a"))
     }
 
     @Test
     fun `zero and a minus sign are called out as not positive`() {
-        assertEquals(
-            ExpenseFormValidation.NOT_POSITIVE,
-            ExpenseFormValidation.amountError("0")
-        )
-        assertEquals(
-            ExpenseFormValidation.NOT_POSITIVE,
-            ExpenseFormValidation.amountError("-5")
-        )
+        assertEquals(R.string.error_not_positive, ExpenseFormValidation.amountError("0"))
+        assertEquals(R.string.error_not_positive, ExpenseFormValidation.amountError("-5"))
     }
 
     @Test
     fun `an empty amount counts once save is pressed`() {
-        assertEquals(
-            ExpenseFormValidation.MISSING_AMOUNT,
-            ExpenseFormValidation.missingAmountError("")
-        )
+        assertEquals(R.string.error_missing_amount, ExpenseFormValidation.missingAmountError(""))
         assertNull(ExpenseFormValidation.missingAmountError("42.50"))
     }
 
     @Test
     fun `a name is only missing when it is blank`() {
-        assertEquals(ExpenseFormValidation.MISSING_TITLE, ExpenseFormValidation.titleError("  "))
+        assertEquals(R.string.error_missing_title, ExpenseFormValidation.titleError("  "))
         assertNull(ExpenseFormValidation.titleError("Lunch"))
     }
 }

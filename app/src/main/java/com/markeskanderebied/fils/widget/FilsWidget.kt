@@ -22,6 +22,9 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import androidx.compose.ui.platform.LocalContext
+import com.markeskanderebied.fils.R
+import com.markeskanderebied.fils.ui.expenses.labelRes
 import com.markeskanderebied.fils.domain.model.MonthBounds
 import dagger.hilt.android.EntryPointAccessors
 
@@ -44,16 +47,28 @@ class FilsWidget : GlanceAppWidget() {
 
 @Composable
 private fun WidgetContent(summary: WidgetSummary) {
+    val context = LocalContext.current
+    val topCategoryName = summary.topCategory?.let { context.getString(it.labelRes()) }
+    val topLine = if (topCategoryName != null && summary.topAmountFormatted != null) {
+        context.getString(R.string.widget_top, topCategoryName, summary.topAmountFormatted)
+    } else {
+        null
+    }
+    val spoken = summary.spokenLabel(
+        noTopTemplate = context.getString(R.string.widget_spoken),
+        withTopTemplate = context.getString(R.string.widget_spoken_with_top),
+        categoryName = topCategoryName.orEmpty()
+    )
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .semantics { contentDescription = summary.spokenLabel }
+            .semantics { contentDescription = spoken }
             .background(ColorProvider(Color(0xFF0F2A22)))
             .padding(12.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
         Text(
-            text = "Spent this month",
+            text = context.getString(R.string.summary_spent_this_month),
             style = TextStyle(
                 color = ColorProvider(Color(0xFF9FD5C1)),
                 fontSize = 12.sp
@@ -67,7 +82,7 @@ private fun WidgetContent(summary: WidgetSummary) {
                 fontWeight = FontWeight.Bold
             )
         )
-        summary.topCategoryLine?.let { line ->
+        topLine?.let { line ->
             Text(
                 text = line,
                 style = TextStyle(

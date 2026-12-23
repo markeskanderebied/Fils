@@ -13,7 +13,7 @@ class WidgetSummaryTest {
         val summary = WidgetSummary.of(0L, emptyList())
 
         assertEquals("0.00 EGP", summary.totalFormatted)
-        assertNull(summary.topCategoryLine)
+        assertNull(summary.topCategory)
     }
 
     @Test
@@ -27,21 +27,28 @@ class WidgetSummaryTest {
         )
 
         assertEquals("180.00 EGP", summary.totalFormatted)
-        assertEquals("Top: Food 150.00 EGP", summary.topCategoryLine)
+        assertEquals(Category.FOOD, summary.topCategory)
+        assertEquals("150.00 EGP", summary.topAmountFormatted)
     }
 
     @Test
     fun `the widget reads as one sentence for a screen reader`() {
+        val noTop = "Spent this month: %1\$s"
+        val withTop = "Spent this month: %1\$s. Top: %2\$s %3\$s"
+
+        val empty = WidgetSummary.of(0L, emptyList())
         assertEquals(
             "Spent this month: 0.00 EGP",
-            WidgetSummary.of(0L, emptyList()).spokenLabel
+            empty.spokenLabel(noTop, withTop, categoryName = "")
+        )
+
+        val top = WidgetSummary.of(
+            totalMinor = 18_000L,
+            totals = listOf(CategoryTotal(Category.FOOD, 15_000L))
         )
         assertEquals(
             "Spent this month: 180.00 EGP. Top: Food 150.00 EGP",
-            WidgetSummary.of(
-                totalMinor = 18_000L,
-                totals = listOf(CategoryTotal(Category.FOOD, 15_000L))
-            ).spokenLabel
+            top.spokenLabel(noTop, withTop, categoryName = "Food")
         )
     }
 
@@ -52,6 +59,7 @@ class WidgetSummaryTest {
             totals = listOf(CategoryTotal(Category.BILLS, 24_500L))
         )
 
-        assertEquals("Top: Bills 245.00 EGP", summary.topCategoryLine)
+        assertEquals(Category.BILLS, summary.topCategory)
+        assertEquals("245.00 EGP", summary.topAmountFormatted)
     }
 }

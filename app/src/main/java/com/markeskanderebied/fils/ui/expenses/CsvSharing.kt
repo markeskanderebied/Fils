@@ -3,6 +3,7 @@ package com.markeskanderebied.fils.ui.expenses
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import com.markeskanderebied.fils.R
 import java.io.File
 
 /**
@@ -21,6 +22,7 @@ object CsvSharing {
             putExtra(Intent.EXTRA_SUBJECT, fileName)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Share the month"))
+        val title = context.getString(R.string.share_month)
+        context.startActivity(Intent.createChooser(intent, title))
     }
 }
