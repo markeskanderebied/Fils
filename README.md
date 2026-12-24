@@ -91,6 +91,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **One dialog for add and edit.** `ExpenseEditorDialog` takes an optional initial expense. Pass null to add, pass a row to edit; an edit keeps the stored date, a new expense is stamped with the current time.
 
+**Two languages, one set of words.** Every string the app shows lives in `strings.xml`, with `values-ar` beside it, and dates and month names follow the phone's locale. The view model never writes a sentence: it says what the card is counting and which kind of failure happened, and the screen turns that into the words of whichever language the phone is in. Arabic also flips the layout, because Compose takes its direction from the same configuration.
+
 **The list is usable without looking.** Every control says what it does: the month arrows read "Previous month" and "Next month", a row's delete button says "Delete Coffee at 30 North" rather than a bare "Delete", and the widget reads as one sentence instead of three loose labels. Touch targets are at least 48dp, and `AccessibilityTest` checks those descriptions and sizes on the emulator, so a regression fails the build.
 
 **Colour follows the phone.** Both a light and a dark scheme are declared, and from Android 12 the wallpaper supplies the palette through Material You; older phones and anyone who turns dynamic colour off get the app's own green. The window theme has a night variant too, so a dark-mode launch never flashes white before Compose draws. The emulator test takes a dark screenshot and fails if the pixels are not dark, which is how the dark theme is checked rather than assumed.
@@ -150,3 +152,4 @@ The badge at the top is that workflow.
 - [x] Empty and error states
 - [x] Dark theme, with the wallpaper's colours on Android 12 and up
 - [x] Accessibility pass: descriptions, labels and 48dp touch targets
+- [x] Arabic, with a right-to-left layout

@@ -92,7 +92,28 @@ class ScreenshotTest {
             device.executeShellCommand("cmd uimode night no")
         }
 
-
+        // Arabic: the layout should mirror and the words should come from resources.
+        // The activity on screen is closed first, because a running task would take the
+        // intent itself instead of a fresh activity reading the language from it.
+        device.pressBack()
+        device.wait(Until.gone(By.text("Spent this month")), 5_000)
+        context.startActivity(
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(MainActivity.EXTRA_FIXED_PALETTE, true)
+                .putExtra(MainActivity.EXTRA_LANGUAGE, "ar")
+        )
+        assertTrue(
+            "the Arabic list should render",
+            device.wait(Until.hasObject(By.text("المصروف هذا الشهر")), 15_000)
+        )
+        val back = device.wait(Until.findObject(By.desc("الشهر السابق")), 5_000)
+        assertTrue("the Arabic list should show its month arrows", back != null)
+        assertTrue(
+            "the back arrow should sit on the right in Arabic, was at ${back!!.visibleBounds.centerX()}",
+            back.visibleBounds.centerX() > device.displayWidth / 2
+        )
+        capture("05-arabic.png")
     }
 
     /** Taps a button by its description or its text, or by the given twelfth if both hide. */
