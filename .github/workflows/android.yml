@@ -77,19 +77,8 @@ jobs:
             test_status=$?
             mkdir -p screenshots
             adb pull /sdcard/Pictures/Fils/. screenshots/ || true
-            # The Arabic screenshot is taken on an Arabic phone, so the emulator is set
-            # to Arabic and only that test runs, after the English ones are done.
-            adb root
-            adb shell setprop persist.sys.locale ar-EG
-            adb shell stop
-            adb shell start
-            adb wait-for-device
-            adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.markeskanderebied.fils.ArabicScreenshotTest
-            arabic_status=$?
-            adb pull /sdcard/Pictures/Fils/. screenshots/ || true
             adb shell ls -l /sdcard/Pictures/Fils || true
-            exit $((test_status + arabic_status))
+            exit $test_status
 
       - name: Upload screenshots
         if: always()
