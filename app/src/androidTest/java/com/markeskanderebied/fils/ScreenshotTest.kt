@@ -80,6 +80,23 @@ class ScreenshotTest {
         // Back to the current month, so the dark picture is the same screen as the first.
         click("Next", "Next month", 11, 12)
 
+        // The settings screen, opened by the gear in the top bar.
+        val gear = device.wait(Until.findObject(By.desc("Settings")), 5_000)
+        assertTrue("the settings button should be in the top bar", gear != null)
+        gear!!.click()
+        assertTrue(
+            "the settings screen should show the currency",
+            device.wait(Until.hasObject(By.text("Currency")), 10_000)
+        )
+        capture("06-settings.png")
+        val backToTheList = device.wait(Until.findObject(By.text("Back")), 5_000)
+        assertTrue("the settings screen should offer a way back", backToTheList != null)
+        backToTheList!!.click()
+        assertTrue(
+            "the list should come back",
+            device.wait(Until.hasObject(By.text("Spent this month")), 10_000)
+        )
+
         device.executeShellCommand("cmd uimode night yes")
         try {
             val dark = captureUntilDark("04-dark.png")
