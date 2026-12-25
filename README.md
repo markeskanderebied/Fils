@@ -16,6 +16,10 @@ Built as a portfolio project, one real change at a time, with every push built a
 | --- | --- |
 | <img src="docs/screenshots/03-empty-month.png" width="300" alt="An empty past month, saying so and offering the way back"> | <img src="docs/screenshots/04-dark.png" width="300" alt="The month view on a phone set to dark mode"> |
 
+| Settings: the currency and the theme | |
+| --- | --- |
+| <img src="docs/screenshots/06-settings.png" width="300" alt="The settings screen with currency and theme choices"> | |
+
 The pictures are taken on the emulator by `ScreenshotTest` during the CI run and uploaded as the `screenshots` artifact of that run, so they show the app as the tests last saw it rather than a mockup. The dark one comes with a check on the pixels: if the screen is not actually dark, the job fails. They are captured with the app's own palette on purpose; on a real phone running Android 12 or newer, the colours follow the wallpaper instead.
 
 ## What it does
@@ -119,7 +123,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
 - `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run
 - `AccessibilityTest` - on the emulator: every delete button names its expense, the month arrows say which way they go, and the chips, the add button and the delete button are at least 48dp tall
-- `ScreenshotTest` - on that same emulator, opens the list, the add dialog, an empty month and the same list in dark mode, fails if any of them does not render or if the dark screen comes out light, and saves all four screens for the README
+- `ScreenshotTest` - on that same emulator, opens the list, the add dialog, an empty month, the same list in dark mode and the settings screen, fails if any of them does not render or if the dark screen comes out light, and saves the pictures for the README
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month, and the one sentence it reads out to a screen reader
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
