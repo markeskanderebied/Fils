@@ -101,6 +101,15 @@
     <string name="error_save_budget">Could not save that budget</string>
     <string name="error_csv">Could not build the CSV</string>
 
+    <string name="action_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_currency">Currency</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
     <!-- Categories -->
     <string name="category_food">Food</string>
     <string name="category_transport">Transport</string>

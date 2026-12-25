@@ -91,6 +91,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **One dialog for add and edit.** `ExpenseEditorDialog` takes an optional initial expense. Pass null to add, pass a row to edit; an edit keeps the stored date, a new expense is stamped with the current time.
 
+**Settings are two preferences, not a screen of state.** The currency and the light/dark/system choice live behind `SettingsRepository`, backed by the app's preferences file, and both are read as a flow: the theme wraps the whole app, the currency reaches the list through its view model, and the widget reads the same flow so the home screen counts in the same currency as the list. Nothing is saved by a button; a tap is the save.
+
 **Two languages, one set of words.** Every string the app shows lives in `strings.xml`, with `values-ar` beside it, and dates and month names follow the phone's locale. The view model never writes a sentence: it says what the card is counting and which kind of failure happened, and the screen turns that into the words of whichever language the phone is in. Arabic also flips the layout, because Compose takes its direction from the same configuration.
 
 **The list is usable without looking.** Every control says what it does: the month arrows read "Previous month" and "Next month", a row's delete button says "Delete Coffee at 30 North" rather than a bare "Delete", and the widget reads as one sentence instead of three loose labels. Touch targets are at least 48dp, and `AccessibilityTest` checks those descriptions and sizes on the emulator, so a regression fails the build.
@@ -109,6 +111,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `ExpenseFormValidationTest` - the editor's field messages: an unreadable or non-positive amount speaks up while typing, an empty one only on Save, and a blank name only after a save attempt
 - `MonthBoundsTest` - the half-open month window, including February
 - `AddExpenseUseCaseTest` / `UpdateExpenseUseCaseTest` - validation, trimming, and that an edit leaves other rows untouched
+- `SettingsViewModelTest` - the stored currency and theme come back, and each choice moves only its own setting
 - `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, the category filter narrows both, a budget shows what is left or how far over it is, the breakdown splits the month by category, a rejected draft surfaces an error, and a read that throws becomes an error state that Try again clears
 - `SetBudgetUseCaseTest` - a budget has to be positive, setting it twice replaces it, clearing touches one category
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
@@ -153,3 +156,4 @@ The badge at the top is that workflow.
 - [x] Dark theme, with the wallpaper's colours on Android 12 and up
 - [x] Accessibility pass: descriptions, labels and 48dp touch targets
 - [x] Arabic, with a right-to-left layout
+- [x] Settings for the currency and the theme

@@ -27,12 +27,16 @@ data class WidgetSummary(
         }
 
     companion object {
-        fun of(totalMinor: Long, totals: List<CategoryTotal>): WidgetSummary {
+        fun of(
+            totalMinor: Long,
+            totals: List<CategoryTotal>,
+            currencyCode: String = "EGP"
+        ): WidgetSummary {
             val top = totals.maxByOrNull { it.totalMinor }
             return WidgetSummary(
-                totalFormatted = MoneyFormatter.format(totalMinor),
+                totalFormatted = MoneyFormatter.format(totalMinor, currencyCode),
                 topCategory = top?.category,
-                topAmountFormatted = top?.let { MoneyFormatter.format(it.totalMinor) }
+                topAmountFormatted = top?.let { MoneyFormatter.format(it.totalMinor, currencyCode) }
             )
         }
     }

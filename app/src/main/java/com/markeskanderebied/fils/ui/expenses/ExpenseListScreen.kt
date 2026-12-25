@@ -21,9 +21,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -61,7 +65,10 @@ import com.markeskanderebied.fils.domain.model.Expense
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
+fun ExpenseListScreen(
+    onOpenSettings: () -> Unit = {},
+    viewModel: ExpenseListViewModel = hiltViewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val share by viewModel.shareEvent.collectAsStateWithLifecycle()
     val undo by viewModel.undoEvent.collectAsStateWithLifecycle()
@@ -86,6 +93,12 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     }
                     TextButton(onClick = viewModel::requestCsvExport) {
                         Text(stringResource(R.string.action_export))
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.action_settings)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -168,6 +181,7 @@ fun ExpenseListScreen(viewModel: ExpenseListViewModel = hiltViewModel()) {
                     items(items = state.expenses, key = { it.id }) { expense ->
                         ExpenseRow(
                             expense = expense,
+                            currencyCode = state.currencyCode,
                             onEdit = { editingId = expense.id },
                             onDelete = { deletingId = expense.id }
                         )
@@ -471,7 +485,12 @@ private fun CategoryFilterRow(selected: Category?, onSelect: (Category?) -> Unit
 }
 
 @Composable
-private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun ExpenseRow(
+    expense: Expense,
+    currencyCode: String,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     val deleteDescription = stringResource(R.string.action_delete_named, expense.title)
     Card(
         modifier = Modifier
@@ -495,7 +514,7 @@ private fun ExpenseRow(expense: Expense, onEdit: () -> Unit, onDelete: () -> Uni
                 )
             }
             Text(
-                text = MoneyFormatter.format(expense.amountMinor),
+                text = MoneyFormatter.format(expense.amountMinor, currencyCode),
                 style = MaterialTheme.typography.titleMedium
             )
             TextButton(

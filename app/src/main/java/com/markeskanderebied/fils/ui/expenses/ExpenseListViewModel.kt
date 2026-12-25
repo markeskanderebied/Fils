@@ -12,6 +12,7 @@ import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.model.MonthBounds
 import com.markeskanderebied.fils.domain.model.MonthRange
 import com.markeskanderebied.fils.domain.model.MonthlyBudget
+import com.markeskanderebied.fils.domain.model.Settings
 import com.markeskanderebied.fils.domain.model.matchesSearch
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
@@ -20,6 +21,7 @@ import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
+import com.markeskanderebied.fils.domain.usecase.ObserveSettingsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
 import com.markeskanderebied.fils.domain.usecase.RestoreExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.SetBudgetUseCase
@@ -80,6 +82,8 @@ data class ExpenseListUiState(
     val isCurrentMonth: Boolean = true,
     /** Which wording the card needs; the screen turns it into the phone's language. */
     val summaryKind: SummaryKind = SummaryKind.SPENT,
+    /** The code amounts are shown in, from the settings screen. */
+    val currencyCode: String = "EGP",
     val summaryTotalFormatted: String = MoneyFormatter.format(0L),
     val summaryExpenseCount: Int = 0,
     val budget: BudgetUiState? = null,
@@ -114,6 +118,7 @@ class ExpenseListViewModel @Inject constructor(
     observeMonthlyTotal: ObserveMonthlyTotalUseCase,
     observeCategoryTotals: ObserveCategoryTotalsUseCase,
     observeBudgets: ObserveBudgetsUseCase,
+    observeSettings: ObserveSettingsUseCase,
     private val addExpenseUseCase: AddExpenseUseCase,
     private val updateExpenseUseCase: UpdateExpenseUseCase,
     private val deleteExpenseUseCase: DeleteExpenseUseCase,
@@ -172,8 +177,9 @@ class ExpenseListViewModel @Inject constructor(
         period,
         periodData,
         filters,
-        errorFlow
-    ) { range, data, activeFilters, error ->
+        errorFlow,
+        observeSettings()
+    ) { range, data, activeFilters, error, settings ->
         val (category, query) = activeFilters
         val currentMonth = MonthBounds.current()
         val isCurrentMonth = range == currentMonth
@@ -233,19 +239,21 @@ class ExpenseListViewModel @Inject constructor(
                     // of the rows already on screen, so the card and the list can never
                     // disagree.
                     summaryTotalFormatted = MoneyFormatter.format(
-                        if (category == null && query.isBlank()) current.totalMinor else spentMinor
+                        if (category == null && query.isBlank()) current.totalMinor else spentMinor,
+                        settings.currency.code
                     ),
                     summaryExpenseCount = visible.size,
                     budget = if (isCurrentMonth && category != null) {
-                        budgetState(current.budgets, category, categorySpentMinor)
+                        budgetState(current.budgets, category, categorySpentMinor, settings.currency.code)
                     } else {
                         null
                     },
                     canSetBudget = isCurrentMonth && category != null,
+            currencyCode = settings.currency.code,
                     // The breakdown describes the whole period, so it steps aside while
                     // one category is selected and the card already answers the question.
                     breakdown = if (category == null) {
-                        breakdownOf(current.totals)
+                        breakdownOf(current.totals, settings.currency.code)
                     } else {
                         emptyList()
                     },
@@ -360,27 +368,31 @@ class ExpenseListViewModel @Inject constructor(
     private fun budgetState(
         budgets: List<MonthlyBudget>,
         category: Category,
-        spentMinor: Long
+        spentMinor: Long,
+        currencyCode: String
     ): BudgetUiState? = budgets.firstOrNull { it.category == category }?.let { budget ->
         val remainingMinor = budget.amountMinor - spentMinor
         BudgetUiState(
             limitMinor = budget.amountMinor,
-            limitFormatted = MoneyFormatter.format(budget.amountMinor),
-            remainingFormatted = MoneyFormatter.format(abs(remainingMinor)),
+            limitFormatted = MoneyFormatter.format(budget.amountMinor, currencyCode),
+            remainingFormatted = MoneyFormatter.format(abs(remainingMinor), currencyCode),
             // SetBudgetUseCase refuses anything that is not positive, so this cannot divide by zero.
             spentFraction = (spentMinor.toFloat() / budget.amountMinor).coerceIn(0f, 1f),
             isOverBudget = remainingMinor < 0L
         )
     }
 
-    private fun breakdownOf(totals: List<CategoryTotal>): List<CategoryBreakdownItem> {
+    private fun breakdownOf(
+        totals: List<CategoryTotal>,
+        currencyCode: String
+    ): List<CategoryBreakdownItem> {
         val periodTotalMinor = totals.sumOf { it.totalMinor }
         if (periodTotalMinor <= 0L) return emptyList()
         return totals.map { total ->
             val share = total.totalMinor.toFloat() / periodTotalMinor
             CategoryBreakdownItem(
                 category = total.category,
-                totalFormatted = MoneyFormatter.format(total.totalMinor),
+                totalFormatted = MoneyFormatter.format(total.totalMinor, currencyCode),
                 shareFraction = share.coerceIn(0f, 1f),
                 shareLabel = "${(share * 100).roundToInt()}%"
             )

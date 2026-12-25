@@ -3,6 +3,8 @@ package com.markeskanderebied.fils.ui
 import com.markeskanderebied.fils.core.PeriodLabels
 import com.markeskanderebied.fils.domain.FakeBudgetRepository
 import com.markeskanderebied.fils.domain.FakeExpenseRepository
+import com.markeskanderebied.fils.domain.FakeSettingsRepository
+import com.markeskanderebied.fils.domain.model.Currency
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
@@ -14,6 +16,7 @@ import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
+import com.markeskanderebied.fils.domain.usecase.ObserveSettingsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
 import com.markeskanderebied.fils.domain.usecase.RestoreExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.SetBudgetUseCase
@@ -39,12 +42,14 @@ class ExpenseListViewModelTest {
 
     private val repository = FakeExpenseRepository()
     private val budgetRepository = FakeBudgetRepository()
+    private val settingsRepository = FakeSettingsRepository()
 
     private fun buildViewModel() = ExpenseListViewModel(
         observeExpenses = ObserveExpensesUseCase(repository),
         observeMonthlyTotal = ObserveMonthlyTotalUseCase(repository),
         observeCategoryTotals = ObserveCategoryTotalsUseCase(repository),
         observeBudgets = ObserveBudgetsUseCase(budgetRepository),
+        observeSettings = ObserveSettingsUseCase(settingsRepository),
         addExpenseUseCase = AddExpenseUseCase(repository),
         updateExpenseUseCase = UpdateExpenseUseCase(repository),
         deleteExpenseUseCase = DeleteExpenseUseCase(repository),
@@ -834,6 +839,27 @@ class ExpenseListViewModelTest {
             "375.00 EGP",
             requireNotNull(viewModel.uiState.value.budget).remainingFormatted
         )
+        collector.cancel()
+    }
+
+    @Test
+    fun `the chosen currency is what the amounts are shown in`() = runTest {
+        val viewModel = buildViewModel()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { }
+        }
+        advanceUntilIdle()
+
+        viewModel.add(draft(title = "Lunch", amountMinor = 12_500L))
+        advanceUntilIdle()
+        assertEquals("EGP", viewModel.uiState.value.currencyCode)
+
+        settingsRepository.setCurrency(Currency.USD)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("USD", state.currencyCode)
+        assertEquals("125.00 USD", state.summaryTotalFormatted)
         collector.cancel()
     }
 

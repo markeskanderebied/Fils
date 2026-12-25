@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.markeskanderebied.fils.R
 import com.markeskanderebied.fils.ui.expenses.labelRes
 import com.markeskanderebied.fils.domain.model.MonthBounds
+import com.markeskanderebied.fils.domain.model.Settings
 import dagger.hilt.android.EntryPointAccessors
 
 class FilsWidget : GlanceAppWidget() {
@@ -36,11 +37,15 @@ class FilsWidget : GlanceAppWidget() {
         val repository = entryPoint.expenseRepository()
         val totalFlow = repository.observeTotal(range.startMillis, range.endMillisExclusive)
         val totalsFlow = repository.observeCategoryTotals(range.startMillis, range.endMillisExclusive)
+        val settingsFlow = entryPoint.settingsRepository().settings
 
         provideContent {
             val totalMinor by totalFlow.collectAsState(initial = 0L)
             val totals by totalsFlow.collectAsState(initial = emptyList())
-            WidgetContent(summary = WidgetSummary.of(totalMinor, totals))
+            val settings by settingsFlow.collectAsState(initial = Settings())
+            WidgetContent(
+                summary = WidgetSummary.of(totalMinor, totals, settings.currency.code)
+            )
         }
     }
 }

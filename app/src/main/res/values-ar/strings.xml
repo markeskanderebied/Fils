@@ -105,6 +105,15 @@
     <string name="error_save_budget">تعذّر حفظ هذه الميزانية</string>
     <string name="error_csv">تعذّر إنشاء ملف CSV</string>
 
+    <string name="action_settings">الإعدادات</string>
+    <string name="action_back">رجوع</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_currency">العملة</string>
+    <string name="settings_theme">المظهر</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+
     <!-- Categories -->
     <string name="category_food">طعام</string>
     <string name="category_transport">مواصلات</string>
