@@ -13,7 +13,7 @@ interface ExpenseRepository {
     /** Every expense, oldest first, for a full export. */
     suspend fun allExpenses(): List<Expense>
     /** Writes many rows at once, for an import. */
-    suspend fun insertAll(expenses: List<Expense>)
+    suspend fun insertAll(expenses: List<Expense>): List<Long>
     suspend fun add(expense: Expense): Long
     suspend fun update(expense: Expense)
     suspend fun delete(id: Long)
