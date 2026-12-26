@@ -34,8 +34,16 @@ interface ExpenseDao {
         endMillisExclusive: Long
     ): Flow<List<CategoryTotalRow>>
 
+    /** Everything, oldest first, for a full export. */
+    @Query("SELECT * FROM expenses ORDER BY dateMillis ASC, id ASC")
+    suspend fun all(): List<ExpenseEntity>
+
     @Insert
     suspend fun insert(entity: ExpenseEntity): Long
+
+    /** One transaction for a whole import. */
+    @Insert
+    suspend fun insertAll(entities: List<ExpenseEntity>): List<Long>
 
     @Update
     suspend fun update(entity: ExpenseEntity)

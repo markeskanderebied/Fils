@@ -30,6 +30,11 @@ class ExpenseRepositoryImpl @Inject constructor(
             rows.map { row -> CategoryTotal(Category.fromStorage(row.category), row.totalMinor) }
         }
 
+    override suspend fun allExpenses(): List<Expense> = dao.all().map { it.toDomain() }
+
+    override suspend fun insertAll(expenses: List<Expense>) =
+        dao.insertAll(expenses.map { it.toEntity() })
+
     override suspend fun add(expense: Expense): Long = dao.insert(expense.toEntity())
 
     override suspend fun update(expense: Expense) = dao.update(expense.toEntity())

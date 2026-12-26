@@ -6,7 +6,6 @@
 
     <!-- The list -->
     <string name="action_range">Range</string>
-    <string name="action_export">Export</string>
     <string name="action_add_expense">Add expense</string>
     <string name="search_this_month">Search this month</string>
     <string name="action_previous_month">Previous month</string>
@@ -109,6 +108,14 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+
+    <string name="action_more">More</string>
+    <string name="action_export_month">Export this month</string>
+    <string name="action_export_all">Export everything to a file</string>
+    <string name="action_import">Import from a file</string>
+    <string name="import_done">Added %1$d, skipped %2$d already there</string>
+    <string name="import_nothing">Nothing in that file could be read</string>
+    <string name="error_import">Could not read that file</string>
 
     <!-- Categories -->
     <string name="category_food">Food</string>

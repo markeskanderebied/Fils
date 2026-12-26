@@ -34,7 +34,9 @@ The pictures are taken on the emulator by `ScreenshotTest` during the CI run and
 - Above the list, a small bar chart splits the month by category: each category with its total and its share, biggest first. It steps aside while a category filter is on.
 - Set a monthly budget per category from that filtered card. The card grows a progress bar and tells you what is left of the budget, and turns red with the amount you are over once you pass it. Saving an empty amount removes the budget.
 - Pick any window with Range in the top bar: the list, the card, the chart and the export all follow it, and Back to this month returns to the current month. Budgets are monthly, so they only show while the current month is on screen.
-- Export the period from the top bar: the app writes a CSV file and opens the share sheet with it attached, so it can go to mail, Drive or a spreadsheet.
+- Export from the menu in the top bar: Export this month writes the period as a CSV and opens the share sheet with it attached, so it can go to mail, Drive or a spreadsheet.
+- Export everything to a file asks where to save it and writes the whole history there as one CSV, from the first expense to the last.
+- Import from a file reads a CSV in that same format back in and adds the rows you do not have yet. It tells you what it did, and a row that is already stored is skipped rather than doubled.
 - The home-screen widget shows the month total and the category that took the biggest bite, so the home screen answers "how much, and on what" without opening the app.
 
 ## Try it
@@ -87,7 +89,9 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **Filtering happens in memory, on purpose.** The screen already holds the month's rows for the list and the chart, so the category filter and the search run over those rows. The card, the count, the chart and the list all read one list, so they cannot disagree about what is on screen. A search across all history would go to SQL instead.
 
-**The CSV is a formatter, not a screen.** `ExpenseCsv` turns a list of expenses into text and nothing else: ISO dates, amounts as plain decimals, and quotes around anything containing a comma, a quote or a newline. The screen only writes that text to the cache and shares it through a `FileProvider`, so the receiving app gets a real attachment.
+**The CSV is a formatter, not a screen.** `ExpenseCsv` turns a list of expenses into text and reads it back, and nothing else: ISO dates, amounts as plain decimals, and quotes around anything containing a comma, a quote or a newline. Sharing a month writes that text to the cache and hands it to the share sheet through a `FileProvider`; exporting everything writes it straight to the document the user picked. A row that will not parse is counted and left out rather than guessed at.
+
+**A duplicate is the same expense, not the same text.** `ImportExpensesUseCase` compares a row to what is already stored on title, amount, category and day, ignoring the time of day, because a file written on another phone will not agree with this one to the millisecond. That makes importing the same file twice a no-op instead of a doubled month, and it still lets the same coffee on two different days count twice.
 
 **The breakdown is a GROUP BY, not a loop over the list.** SQLite returns one row per category, biggest first, and the screen only turns those numbers into bars. The bars are plain Compose boxes filled to a fraction, so there is no chart dependency to carry.
 
@@ -120,7 +124,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `SetBudgetUseCaseTest` - a budget has to be positive, setting it twice replaces it, clearing touches one category
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
-- `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update and delete
+- `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update, delete, the whole history oldest first, and a batch insert that hands back its ids
 - `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run
 - `AccessibilityTest` - on the emulator: every delete button names its expense, the month arrows say which way they go, and the chips, the add button and the delete button are at least 48dp tall
 - `ScreenshotTest` - on that same emulator, opens the list, the add dialog, an empty month, the same list in dark mode and the settings screen, fails if any of them does not render or if the dark screen comes out light, and saves the pictures for the README
@@ -129,6 +133,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
 - `ExpenseSearchTest` - the search matches titles and notes, ignores case and surrounding spaces, and a blank query matches everything
 - `ExpenseCsvTest` / `BuildMonthCsvUseCaseTest` - the CSV header, ordering, amount and date formats, quoting, and that only the requested month is exported
+- `ExpenseCsvParseTest` - a written file reads back as the same expenses, a note with a comma or a quote survives, the header is optional, and rows with a bad date, an unknown category or a zero amount are counted instead of guessed
+- `ImportExpensesUseCaseTest` - a fresh file lands whole, importing it twice adds nothing, a row stored at another time of day is still a duplicate, a row repeated inside one file is added once, and unreadable rows are reported while the rest still land
 - `DemoExpensesTest` / `SeedDemoDataTest` - seeded rows are valid, inside the month, never in the future, and a brand new database really gets them
 
 ## CI
@@ -149,6 +155,7 @@ The badge at the top is that workflow.
 - [x] Category breakdown for the current month
 - [x] Monthly budget per category with a progress bar
 - [x] CSV export
+- [x] Export the whole history to a file, and import it back without duplicates
 - [x] Search the month
 - [x] Date range on the list
 - [x] Widget shows the top category

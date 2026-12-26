@@ -6,7 +6,6 @@
 
     <!-- The list -->
     <string name="action_range">المدى</string>
-    <string name="action_export">تصدير</string>
     <string name="action_add_expense">أضف مصروفًا</string>
     <string name="search_this_month">ابحث في هذا الشهر</string>
     <string name="action_previous_month">الشهر السابق</string>
@@ -113,6 +112,14 @@
     <string name="theme_system">النظام</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن</string>
+
+    <string name="action_more">المزيد</string>
+    <string name="action_export_month">صدّر هذا الشهر</string>
+    <string name="action_export_all">صدّر كل شيء إلى ملف</string>
+    <string name="action_import">استورد من ملف</string>
+    <string name="import_done">أُضيف %1$d، وتُخطّي %2$d موجودة بالفعل</string>
+    <string name="import_nothing">لم يُقرأ شيء من هذا الملف</string>
+    <string name="error_import">تعذّرت قراءة هذا الملف</string>
 
     <!-- Categories -->
     <string name="category_food">طعام</string>

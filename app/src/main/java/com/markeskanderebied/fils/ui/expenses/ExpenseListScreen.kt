@@ -1,5 +1,8 @@
 package com.markeskanderebied.fils.ui.expenses
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +24,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -44,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -62,6 +69,9 @@ import com.markeskanderebied.fils.R
 import com.markeskanderebied.fils.core.MoneyFormatter
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,16 +81,51 @@ fun ExpenseListScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val share by viewModel.shareEvent.collectAsStateWithLifecycle()
+    val allCsv by viewModel.allCsvEvent.collectAsStateWithLifecycle()
+    val importSummary by viewModel.importEvent.collectAsStateWithLifecycle()
     val undo by viewModel.undoEvent.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showRangeDialog by rememberSaveable { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    var exportTarget by remember { mutableStateOf<Uri?>(null) }
+    val scope = rememberCoroutineScope()
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = state.expenses.firstOrNull { it.id == editingId }
     val deleting = state.expenses.firstOrNull { it.id == deletingId }
+
+    val createCsvFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            exportTarget = uri
+            viewModel.requestAllCsvExport()
+        }
+    }
+
+    val openCsvFile = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            stream.bufferedReader().readText()
+                        }
+                    }.getOrNull()
+                }
+                if (text == null) {
+                    snackbarHostState.showSnackbar(context.getString(R.string.error_import))
+                } else {
+                    viewModel.importCsv(text)
+                }
+            }
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -91,8 +136,39 @@ fun ExpenseListScreen(
                     TextButton(onClick = { showRangeDialog = true }) {
                         Text(stringResource(R.string.action_range))
                     }
-                    TextButton(onClick = viewModel::requestCsvExport) {
-                        Text(stringResource(R.string.action_export))
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.action_more)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_export_month)) },
+                                onClick = {
+                                    showMenu = false
+                                    viewModel.requestCsvExport()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_export_all)) },
+                                onClick = {
+                                    showMenu = false
+                                    createCsvFile.launch(EXPORT_FILE_NAME)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_import)) },
+                                onClick = {
+                                    showMenu = false
+                                    openCsvFile.launch(arrayOf("text/*", "text/csv", "text/comma-separated-values"))
+                                }
+                            )
+                        }
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
@@ -219,6 +295,35 @@ fun ExpenseListScreen(
         }
     }
 
+    LaunchedEffect(allCsv, exportTarget) {
+        val export = allCsv ?: return@LaunchedEffect
+        val target = exportTarget ?: return@LaunchedEffect
+        val written = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openOutputStream(target)?.use { stream ->
+                    stream.write(export.content.toByteArray())
+                    true
+                } ?: false
+            }.getOrDefault(false)
+        }
+        if (!written) {
+            snackbarHostState.showSnackbar(context.getString(R.string.error_csv))
+        }
+        viewModel.allCsvWritten()
+        exportTarget = null
+    }
+
+    LaunchedEffect(importSummary) {
+        val summary = importSummary ?: return@LaunchedEffect
+        val message = if (summary.added == 0 && summary.duplicates == 0) {
+            context.getString(R.string.import_nothing)
+        } else {
+            context.getString(R.string.import_done, summary.added, summary.duplicates)
+        }
+        snackbarHostState.showSnackbar(message)
+        viewModel.importShown()
+    }
+
     LaunchedEffect(undo) {
         val deleted = undo ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
@@ -297,6 +402,7 @@ fun ExpenseListScreen(
                 UiError.RESTORE_EXPENSE -> R.string.error_restore_expense
                 UiError.SAVE_BUDGET -> R.string.error_save_budget
                 UiError.CSV -> R.string.error_csv
+                UiError.IMPORT -> R.string.error_import
             }
         )
         AlertDialog(
@@ -615,3 +721,5 @@ private fun LoadErrorState(onRetry: () -> Unit) {
         }
     }
 }
+
+private const val EXPORT_FILE_NAME = "fils-expenses.csv"

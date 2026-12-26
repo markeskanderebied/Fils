@@ -13,6 +13,8 @@ import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
+import com.markeskanderebied.fils.domain.usecase.ExportAllExpensesUseCase
+import com.markeskanderebied.fils.domain.usecase.ImportExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
@@ -56,6 +58,8 @@ class ExpenseListViewModelTest {
         setBudgetUseCase = SetBudgetUseCase(budgetRepository),
         clearBudgetUseCase = ClearBudgetUseCase(budgetRepository),
         buildMonthCsvUseCase = BuildMonthCsvUseCase(repository),
+        exportAllExpenses = ExportAllExpensesUseCase(repository),
+        importExpenses = ImportExpensesUseCase(repository),
         restoreExpenseUseCase = RestoreExpenseUseCase(repository)
     )
 

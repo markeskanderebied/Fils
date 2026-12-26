@@ -9,6 +9,7 @@ import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.CsvExport
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
+import com.markeskanderebied.fils.domain.model.ImportSummary
 import com.markeskanderebied.fils.domain.model.MonthBounds
 import com.markeskanderebied.fils.domain.model.MonthRange
 import com.markeskanderebied.fils.domain.model.MonthlyBudget
@@ -18,6 +19,8 @@ import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
+import com.markeskanderebied.fils.domain.usecase.ExportAllExpensesUseCase
+import com.markeskanderebied.fils.domain.usecase.ImportExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
@@ -56,7 +59,7 @@ data class BudgetUiState(
 enum class SummaryKind { SPENT, CATEGORY, MATCHING }
 
 /** Something the screen has to tell the user about, in the phone's language. */
-enum class UiError { LOAD, SAVE_EXPENSE, UPDATE_EXPENSE, RESTORE_EXPENSE, SAVE_BUDGET, CSV }
+enum class UiError { LOAD, SAVE_EXPENSE, UPDATE_EXPENSE, RESTORE_EXPENSE, SAVE_BUDGET, CSV, IMPORT }
 
 /** One bar of the period breakdown. */
 data class CategoryBreakdownItem(
@@ -125,6 +128,8 @@ class ExpenseListViewModel @Inject constructor(
     private val setBudgetUseCase: SetBudgetUseCase,
     private val clearBudgetUseCase: ClearBudgetUseCase,
     private val buildMonthCsvUseCase: BuildMonthCsvUseCase,
+    private val exportAllExpenses: ExportAllExpensesUseCase,
+    private val importExpenses: ImportExpensesUseCase,
     private val restoreExpenseUseCase: RestoreExpenseUseCase
 ) : ViewModel() {
 
@@ -140,6 +145,16 @@ class ExpenseListViewModel @Inject constructor(
 
     /** A CSV waiting to be handed to the share sheet. The screen clears it when done. */
     val shareEvent: StateFlow<CsvExport?> = shareEventFlow.asStateFlow()
+
+    private val allCsvFlow = MutableStateFlow<CsvExport?>(null)
+
+    /** The whole history as CSV, waiting for the screen to write it where the user chose. */
+    val allCsvEvent: StateFlow<CsvExport?> = allCsvFlow.asStateFlow()
+
+    private val importFlow = MutableStateFlow<ImportSummary?>(null)
+
+    /** What the last import did, until the screen has said it. */
+    val importEvent: StateFlow<ImportSummary?> = importFlow.asStateFlow()
 
     /** The expense just deleted, while the screen still offers to bring it back. */
     val undoEvent: StateFlow<Expense?> = undoFlow.asStateFlow()
@@ -352,6 +367,32 @@ class ExpenseListViewModel @Inject constructor(
 
     fun csvShared() {
         shareEventFlow.value = null
+    }
+
+    /** Builds the whole history as one CSV file for the picker the screen opens. */
+    fun requestAllCsvExport() {
+        viewModelScope.launch {
+            runCatching { exportAllExpenses() }
+                .onSuccess { export -> allCsvFlow.value = export }
+                .onFailure { errorFlow.value = UiError.CSV }
+        }
+    }
+
+    fun allCsvWritten() {
+        allCsvFlow.value = null
+    }
+
+    /** Reads a CSV file the user picked and adds whatever is not already stored. */
+    fun importCsv(text: String) {
+        viewModelScope.launch {
+            runCatching { importExpenses(text) }
+                .onSuccess { summary -> importFlow.value = summary }
+                .onFailure { errorFlow.value = UiError.IMPORT }
+        }
+    }
+
+    fun importShown() {
+        importFlow.value = null
     }
 
     fun dismissError() {

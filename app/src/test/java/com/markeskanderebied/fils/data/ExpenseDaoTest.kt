@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import com.markeskanderebied.fils.data.local.ExpenseEntity
 import com.markeskanderebied.fils.data.local.FilsDatabase
+import java.util.Calendar
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -37,6 +38,12 @@ class ExpenseDaoTest {
     fun closeDatabase() {
         database.close()
     }
+
+    private fun millisOf(year: Int, month: Int, day: Int): Long =
+        Calendar.getInstance().apply {
+            clear()
+            set(year, month, day, 12, 0, 0)
+        }.timeInMillis
 
     private suspend fun insert(
         title: String,
@@ -127,5 +134,43 @@ class ExpenseDaoTest {
 
         val rows = dao.observeBetween(0L, Long.MAX_VALUE).first()
         assertEquals(listOf(keep), rows.map { it.id })
+    }
+
+    @Test
+    fun `all returns every expense, oldest first`() = runTest {
+        val dao = database.expenseDao()
+        insert(title = "Newer", amountMinor = 2_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 9))
+        insert(title = "Older", amountMinor = 1_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 2))
+
+        val all = dao.all()
+
+        assertEquals(listOf("Older", "Newer"), all.map { it.title })
+    }
+
+    @Test
+    fun `insertAll writes a batch and hands back its ids`() = runTest {
+        val dao = database.expenseDao()
+
+        val ids = dao.insertAll(
+            listOf(
+                ExpenseEntity(
+                    title = "Coffee",
+                    amountMinor = 4_500L,
+                    category = "FOOD",
+                    dateMillis = millisOf(2026, Calendar.DECEMBER, 3),
+                    note = ""
+                ),
+                ExpenseEntity(
+                    title = "Train",
+                    amountMinor = 12_000L,
+                    category = "TRANSPORT",
+                    dateMillis = millisOf(2026, Calendar.DECEMBER, 4),
+                    note = "coast"
+                )
+            )
+        )
+
+        assertEquals(2, ids.size)
+        assertEquals(listOf("Coffee", "Train"), dao.all().map { it.title })
     }
 }

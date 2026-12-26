@@ -55,6 +55,20 @@ class FakeExpenseRepository : ExpenseRepository {
         }
     }
 
+    override suspend fun allExpenses(): List<Expense> =
+        expenses.value.sortedWith(compareBy({ it.dateMillis }, { it.id }))
+
+    override suspend fun insertAll(expenses: List<Expense>): List<Long> {
+        val added = mutableListOf<Long>()
+        var nextId = (this.expenses.value.maxOfOrNull { it.id } ?: 0L) + 1L
+        expenses.forEach { expense ->
+            this.expenses.value = this.expenses.value + expense.copy(id = nextId)
+            added += nextId
+            nextId++
+        }
+        return added
+    }
+
     override suspend fun delete(id: Long) {
         expenses.value = expenses.value.filterNot { it.id == id }
     }
