@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.domain.repository
 
+import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.Expense
 import kotlinx.coroutines.flow.Flow
