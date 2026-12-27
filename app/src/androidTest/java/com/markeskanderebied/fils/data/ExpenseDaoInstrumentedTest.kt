@@ -3,6 +3,7 @@ package com.markeskanderebied.fils.data
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.markeskanderebied.fils.core.SearchPattern
 import com.markeskanderebied.fils.data.local.BudgetEntity
 import com.markeskanderebied.fils.data.local.ExpenseEntity
 import com.markeskanderebied.fils.data.local.FilsDatabase
@@ -43,7 +44,8 @@ class ExpenseDaoInstrumentedTest {
         title: String,
         amountMinor: Long,
         dateMillis: Long,
-        category: String = "FOOD"
+        category: String = "FOOD",
+        note: String = ""
     ): Long = runBlocking {
         database.expenseDao().insert(
             ExpenseEntity(
@@ -51,7 +53,7 @@ class ExpenseDaoInstrumentedTest {
                 amountMinor = amountMinor,
                 category = category,
                 dateMillis = dateMillis,
-                note = ""
+                note = note
             )
         )
     }
@@ -107,5 +109,24 @@ class ExpenseDaoInstrumentedTest {
         val stored = dao.observeAll().first()
         assertEquals(1, stored.size)
         assertEquals(75_000L, stored.single().amountMinor)
+    }
+
+    @Test
+    fun filteredQueryAppliesCategoryAndSearch() = runBlocking {
+        val dao = database.expenseDao()
+        insert("Coffee", 2_500L, 1_500_000L)
+        insert("Coffee and cake", 6_000L, 1_600_000L)
+        insert("Coffee to go", 3_000L, 1_700_000L, category = "TRANSPORT")
+        insert("Taxi", 9_000L, 1_800_000L, category = "TRANSPORT", note = "late night")
+
+        val food = dao.observeFiltered(0L, Long.MAX_VALUE, "FOOD", SearchPattern.contains("coffee")).first()
+        assertEquals(listOf("Coffee and cake", "Coffee"), food.map { it.title })
+        assertEquals(
+            8_500L,
+            dao.observeFilteredTotal(0L, Long.MAX_VALUE, "FOOD", SearchPattern.contains("coffee")).first()
+        )
+
+        val notes = dao.observeFiltered(0L, Long.MAX_VALUE, null, SearchPattern.contains("night")).first()
+        assertEquals(listOf("Taxi"), notes.map { it.title })
     }
 }

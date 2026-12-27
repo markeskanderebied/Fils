@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.domain.usecase
 
+import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
@@ -13,15 +14,35 @@ import kotlinx.coroutines.flow.Flow
 class ObserveExpensesUseCase @Inject constructor(
     private val repository: ExpenseRepository
 ) {
-    operator fun invoke(range: MonthRange = MonthBounds.current()): Flow<List<Expense>> =
-        repository.observeExpenses(range.startMillis, range.endMillisExclusive)
+    /** The rows the screen shows: the window, narrowed by the category and the search. */
+    operator fun invoke(
+        range: MonthRange = MonthBounds.current(),
+        category: Category? = null,
+        query: String = ""
+    ): Flow<List<Expense>> =
+        repository.observeFilteredExpenses(
+            range.startMillis,
+            range.endMillisExclusive,
+            category,
+            query
+        )
 }
 
 class ObserveMonthlyTotalUseCase @Inject constructor(
     private val repository: ExpenseRepository
 ) {
-    operator fun invoke(range: MonthRange = MonthBounds.current()): Flow<Long> =
-        repository.observeTotal(range.startMillis, range.endMillisExclusive)
+    /** The total of the same rows, from the same WHERE clause. */
+    operator fun invoke(
+        range: MonthRange = MonthBounds.current(),
+        category: Category? = null,
+        query: String = ""
+    ): Flow<Long> =
+        repository.observeFilteredTotal(
+            range.startMillis,
+            range.endMillisExclusive,
+            category,
+            query
+        )
 }
 
 class ObserveCategoryTotalsUseCase @Inject constructor(

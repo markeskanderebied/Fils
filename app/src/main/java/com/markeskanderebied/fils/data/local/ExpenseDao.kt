@@ -34,6 +34,41 @@ interface ExpenseDao {
         endMillisExclusive: Long
     ): Flow<List<CategoryTotalRow>>
 
+    /**
+     * The window narrowed by a category and a search pattern, newest first. Both
+     * filters live in the WHERE clause, so the rows and the total below can never
+     * disagree about what is on screen. A null category and the pattern "%" mean no
+     * narrowing, and [pattern] is built by `SearchPattern`, which escapes the user's
+     * own wildcards.
+     */
+    @Query(
+        "SELECT * FROM expenses " +
+            "WHERE dateMillis >= :startMillis AND dateMillis < :endMillisExclusive " +
+            "AND (:category IS NULL OR category = :category) " +
+            "AND (title LIKE :pattern ESCAPE '\\' OR note LIKE :pattern ESCAPE '\\') " +
+            "ORDER BY dateMillis DESC, id DESC"
+    )
+    fun observeFiltered(
+        startMillis: Long,
+        endMillisExclusive: Long,
+        category: String?,
+        pattern: String
+    ): Flow<List<ExpenseEntity>>
+
+    /** The total of exactly the rows [observeFiltered] returns. */
+    @Query(
+        "SELECT COALESCE(SUM(amountMinor), 0) FROM expenses " +
+            "WHERE dateMillis >= :startMillis AND dateMillis < :endMillisExclusive " +
+            "AND (:category IS NULL OR category = :category) " +
+            "AND (title LIKE :pattern ESCAPE '\\' OR note LIKE :pattern ESCAPE '\\')"
+    )
+    fun observeFilteredTotal(
+        startMillis: Long,
+        endMillisExclusive: Long,
+        category: String?,
+        pattern: String
+    ): Flow<Long>
+
     /** Everything, oldest first, for a full export. */
     @Query("SELECT * FROM expenses ORDER BY dateMillis ASC, id ASC")
     suspend fun all(): List<ExpenseEntity>

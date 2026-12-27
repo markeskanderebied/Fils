@@ -2,6 +2,7 @@ package com.markeskanderebied.fils.data
 
 import android.app.Application
 import androidx.room.Room
+import com.markeskanderebied.fils.core.SearchPattern
 import com.markeskanderebied.fils.data.local.ExpenseEntity
 import com.markeskanderebied.fils.data.local.FilsDatabase
 import java.util.Calendar
@@ -49,14 +50,15 @@ class ExpenseDaoTest {
         title: String,
         amountMinor: Long,
         dateMillis: Long,
-        category: String = "FOOD"
+        category: String = "FOOD",
+        note: String = ""
     ): Long = database.expenseDao().insert(
         ExpenseEntity(
             title = title,
             amountMinor = amountMinor,
             category = category,
             dateMillis = dateMillis,
-            note = ""
+            note = note
         )
     )
 
@@ -172,5 +174,100 @@ class ExpenseDaoTest {
 
         assertEquals(2, ids.size)
         assertEquals(listOf("Coffee", "Train"), dao.all().map { it.title })
+    }
+
+    @Test
+    fun `the filtered query keeps one category of the window`() = runTest {
+        val dao = database.expenseDao()
+        insert(title = "Lunch", amountMinor = 5_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 3))
+        insert(
+            title = "Taxi",
+            amountMinor = 9_000L,
+            dateMillis = millisOf(2026, Calendar.DECEMBER, 4),
+            category = "TRANSPORT"
+        )
+        insert(title = "Outside", amountMinor = 7_000L, dateMillis = millisOf(2026, Calendar.JANUARY, 4))
+
+        val rows = dao.observeFiltered(
+            millisOf(2026, Calendar.DECEMBER, 1),
+            millisOf(2027, Calendar.JANUARY, 1),
+            "TRANSPORT",
+            SearchPattern.contains("")
+        ).first()
+
+        assertEquals(listOf("Taxi"), rows.map { it.title })
+    }
+
+    @Test
+    fun `the search matches a title whatever the case`() = runTest {
+        val dao = database.expenseDao()
+        insert(title = "Lunch with Sara", amountMinor = 5_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 3))
+        insert(title = "Taxi", amountMinor = 9_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 4))
+
+        val rows = dao.observeFiltered(0L, Long.MAX_VALUE, null, SearchPattern.contains("SARA")).first()
+
+        assertEquals(listOf("Lunch with Sara"), rows.map { it.title })
+    }
+
+    @Test
+    fun `the search matches the note too`() = runTest {
+        val dao = database.expenseDao()
+        insert(
+            title = "Lunch",
+            amountMinor = 5_000L,
+            dateMillis = millisOf(2026, Calendar.DECEMBER, 3),
+            note = "with Sara"
+        )
+
+        val rows = dao.observeFiltered(0L, Long.MAX_VALUE, null, SearchPattern.contains("sara")).first()
+
+        assertEquals(listOf("Lunch"), rows.map { it.title })
+    }
+
+    @Test
+    fun `a percent sign in the search is a character, not a wildcard`() = runTest {
+        val dao = database.expenseDao()
+        insert(title = "Sale 50% off", amountMinor = 5_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 3))
+        insert(title = "Sale 500 off", amountMinor = 6_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 4))
+
+        val rows = dao.observeFiltered(0L, Long.MAX_VALUE, null, SearchPattern.contains("50%")).first()
+
+        assertEquals(listOf("Sale 50% off"), rows.map { it.title })
+    }
+
+    @Test
+    fun `the filtered total is the sum of the rows the query returns`() = runTest {
+        val dao = database.expenseDao()
+        insert(title = "Lunch", amountMinor = 5_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 3))
+        insert(title = "Coffee", amountMinor = 2_500L, dateMillis = millisOf(2026, Calendar.DECEMBER, 4))
+        insert(
+            title = "Taxi",
+            amountMinor = 9_000L,
+            dateMillis = millisOf(2026, Calendar.DECEMBER, 5),
+            category = "TRANSPORT"
+        )
+
+        val rows = dao.observeFiltered(0L, Long.MAX_VALUE, "FOOD", SearchPattern.contains("")).first()
+        val total = dao.observeFilteredTotal(0L, Long.MAX_VALUE, "FOOD", SearchPattern.contains("")).first()
+
+        assertEquals(7_500L, total)
+        assertEquals(rows.sumOf { it.amountMinor }, total)
+    }
+
+    @Test
+    fun `a search and a category narrow together`() = runTest {
+        val dao = database.expenseDao()
+        insert(title = "Coffee", amountMinor = 2_500L, dateMillis = millisOf(2026, Calendar.DECEMBER, 3))
+        insert(title = "Coffee and cake", amountMinor = 6_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 4))
+        insert(
+            title = "Coffee to go",
+            amountMinor = 3_000L,
+            dateMillis = millisOf(2026, Calendar.DECEMBER, 5),
+            category = "TRANSPORT"
+        )
+
+        val rows = dao.observeFiltered(0L, Long.MAX_VALUE, "FOOD", SearchPattern.contains("cake")).first()
+
+        assertEquals(listOf("Coffee and cake"), rows.map { it.title })
     }
 }

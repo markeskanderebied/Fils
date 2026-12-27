@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.domain
 
+import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.repository.ExpenseRepository
@@ -53,6 +54,33 @@ class FakeExpenseRepository : ExpenseRepository {
         expenses.value = expenses.value.map { existing ->
             if (existing.id == expense.id) expense else existing
         }
+    }
+
+    override fun observeFilteredExpenses(
+        startMillis: Long,
+        endMillisExclusive: Long,
+        category: Category?,
+        query: String
+    ): Flow<List<Expense>> = read { rows ->
+        rows.filter { it.dateMillis >= startMillis && it.dateMillis < endMillisExclusive }
+            .filter { category == null || it.category == category }
+            .filter { it.containsText(query) }
+            .sortedByDescending { it.dateMillis }
+    }
+
+    override fun observeFilteredTotal(
+        startMillis: Long,
+        endMillisExclusive: Long,
+        category: Category?,
+        query: String
+    ): Flow<Long> = observeFilteredExpenses(startMillis, endMillisExclusive, category, query)
+        .map { rows -> rows.sumOf { it.amountMinor } }
+
+    /** The same "contains, ignoring case" the SQL LIKE does, for the fake. */
+    private fun Expense.containsText(query: String): Boolean {
+        val needle = query.trim()
+        if (needle.isEmpty()) return true
+        return title.contains(needle, ignoreCase = true) || note.contains(needle, ignoreCase = true)
     }
 
     override suspend fun allExpenses(): List<Expense> =

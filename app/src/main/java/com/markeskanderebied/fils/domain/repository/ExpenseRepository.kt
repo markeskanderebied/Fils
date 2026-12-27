@@ -8,6 +8,23 @@ interface ExpenseRepository {
     /** Expenses in one half-open window, newest first. */
     fun observeExpenses(startMillis: Long, endMillisExclusive: Long): Flow<List<Expense>>
     fun observeTotal(startMillis: Long, endMillisExclusive: Long): Flow<Long>
+    /**
+     * The window narrowed by a category and by the search text, newest first. Both
+     * narrowings are part of the query, not a pass over the rows afterwards.
+     */
+    fun observeFilteredExpenses(
+        startMillis: Long,
+        endMillisExclusive: Long,
+        category: Category?,
+        query: String
+    ): Flow<List<Expense>>
+    /** The total of exactly the rows [observeFilteredExpenses] returns. */
+    fun observeFilteredTotal(
+        startMillis: Long,
+        endMillisExclusive: Long,
+        category: Category?,
+        query: String
+    ): Flow<Long>
     /** One total per category in the window, biggest first. */
     fun observeCategoryTotals(startMillis: Long, endMillisExclusive: Long): Flow<List<CategoryTotal>>
     /** Every expense, oldest first, for a full export. */

@@ -87,7 +87,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **The window is a flow, not a field.** `period` is a `MutableStateFlow<MonthRange>`, and the rows, the total and the per-category totals are `flatMapLatest` over it. Picking another range swaps all three at once, so the list, the card and the chart can never describe different windows.
 
-**Filtering happens in memory, on purpose.** The screen already holds the month's rows for the list and the chart, so the category filter and the search run over those rows. The card, the count, the chart and the list all read one list, so they cannot disagree about what is on screen. A search across all history would go to SQL instead.
+**Filtering is a query, not a pass over the list.** The category and the search text are part of the same `WHERE` clause that picks the window, so the rows and the total on the card come back from one query and cannot disagree about what is on screen. The search is a `LIKE` over the title and the note, and `SearchPattern` escapes the user's own `%`, `_` and backslash so typing them means the character, not "match anything". The per-category totals stay unfiltered by the search, which is what keeps a budget honest while you are searching inside it.
 
 **The CSV is a formatter, not a screen.** `ExpenseCsv` turns a list of expenses into text and reads it back, and nothing else: ISO dates, amounts as plain decimals, and quotes around anything containing a comma, a quote or a newline. Sharing a month writes that text to the cache and hands it to the share sheet through a `FileProvider`; exporting everything writes it straight to the document the user picked. A row that will not parse is counted and left out rather than guessed at.
 
@@ -124,14 +124,14 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `SetBudgetUseCaseTest` - a budget has to be positive, setting it twice replaces it, clearing touches one category
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
 - `MigrationTest` - a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready
-- `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update, delete, the whole history oldest first, and a batch insert that hands back its ids
-- `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run
+- `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update, delete, the whole history oldest first, a batch insert that hands back its ids, and the filtered query: one category of the window, a search over titles and notes whatever the case, a `%` in the search kept literal, a category and a search narrowing together, and a filtered total that equals the sum of the rows it returns
+- `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run, including the filtered query and its total
 - `AccessibilityTest` - on the emulator: every delete button names its expense, the month arrows say which way they go, and the chips, the add button and the delete button are at least 48dp tall
 - `ScreenshotTest` - on that same emulator, opens the list, the add dialog, an empty month, the same list in dark mode and the settings screen, fails if any of them does not render or if the dark screen comes out light, and saves the pictures for the README
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month, and the one sentence it reads out to a screen reader
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
-- `ExpenseSearchTest` - the search matches titles and notes, ignores case and surrounding spaces, and a blank query matches everything
+- `SearchPatternTest` - the search text becomes a `LIKE` pattern: spaces trimmed, a blank query matching everything, and `%`, `_` and backslash escaped so they stay characters
 - `ExpenseCsvTest` / `BuildMonthCsvUseCaseTest` - the CSV header, ordering, amount and date formats, quoting, and that only the requested month is exported
 - `ExpenseCsvParseTest` - a written file reads back as the same expenses, a note with a comma or a quote survives, the header is optional, and rows with a bad date, an unknown category or a zero amount are counted instead of guessed
 - `ImportExpensesUseCaseTest` - a fresh file lands whole, importing it twice adds nothing, a row stored at another time of day is still a duplicate, a row repeated inside one file is added once, and unreadable rows are reported while the rest still land

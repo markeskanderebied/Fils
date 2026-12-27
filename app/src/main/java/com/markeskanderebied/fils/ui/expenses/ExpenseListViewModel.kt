@@ -14,7 +14,6 @@ import com.markeskanderebied.fils.domain.model.MonthBounds
 import com.markeskanderebied.fils.domain.model.MonthRange
 import com.markeskanderebied.fils.domain.model.MonthlyBudget
 import com.markeskanderebied.fils.domain.model.Settings
-import com.markeskanderebied.fils.domain.model.matchesSearch
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
@@ -167,12 +166,25 @@ class ExpenseListViewModel @Inject constructor(
      * breakdown always describe the same period. A read that throws becomes a
      * [PeriodFailure] instead of killing the screen.
      */
-    private val periodData: Flow<PeriodData> = combine(period, retryTicks) { range, _ -> range }
-        .flatMapLatest { range ->
+    /** The two things the user can narrow the period with, kept together for combine. */
+    private val filters = combine(categoryFilter, searchQuery) { category, query ->
+        category to query
+    }
+
+    /**
+     * The rows, their total and the breakdown, all for the window and the filters on
+     * screen. The category and the search text go into the query itself, so what the
+     * list holds is already what the user asked for.
+     */
+    private val periodData: Flow<PeriodData> = combine(period, filters, retryTicks) { range, activeFilters, _ ->
+        range to activeFilters
+    }
+        .flatMapLatest { (range, activeFilters) ->
+            val (category, query) = activeFilters
             combine(
-                observeExpenses(range),
+                observeExpenses(range, category, query),
                 observeCategoryTotals(range),
-                observeMonthlyTotal(range),
+                observeMonthlyTotal(range, category, query),
                 observeBudgets()
             ) { rows, totals, total, budgets ->
                 PeriodSnapshot(range, rows, totals, total, budgets)
@@ -182,11 +194,6 @@ class ExpenseListViewModel @Inject constructor(
                 // retry() starts a fresh one instead of leaving a spinner forever.
                 .catch { emit(PeriodFailure) }
         }
-
-    /** The two things the user can narrow the period with, kept together for combine. */
-    private val filters = combine(categoryFilter, searchQuery) { category, query ->
-        category to query
-    }
 
     val uiState: StateFlow<ExpenseListUiState> = combine(
         period,
@@ -227,15 +234,13 @@ class ExpenseListViewModel @Inject constructor(
             )
 
             is PeriodSnapshot -> {
-                val categoryRows = when (category) {
-                    null -> current.expenses
-                    else -> current.expenses.filter { it.category == category }
-                }
+                val visible = current.expenses
                 // The budget watches the whole category in the current month, so
                 // searching inside it never makes a budget look healthier than it is.
-                val categorySpentMinor = categoryRows.sumOf { it.amountMinor }
-                val visible = categoryRows.filter { it.matchesSearch(query) }
-                val spentMinor = visible.sumOf { it.amountMinor }
+                // The per-category totals are not narrowed by the search.
+                val categorySpentMinor = category
+                    ?.let { selected -> current.totals.firstOrNull { it.category == selected }?.totalMinor }
+                    ?: 0L
                 ExpenseListUiState(
                     expenses = visible,
                     selectedCategory = category,
@@ -250,11 +255,10 @@ class ExpenseListViewModel @Inject constructor(
                         query.isNotBlank() -> SummaryKind.MATCHING
                         else -> SummaryKind.SPENT
                     },
-                    // The unfiltered total comes from SQLite; a filtered one is the sum
-                    // of the rows already on screen, so the card and the list can never
-                    // disagree.
+                    // The total comes from the same WHERE clause as the rows, so the
+                    // card and the list can never disagree about what is on screen.
                     summaryTotalFormatted = MoneyFormatter.format(
-                        if (category == null && query.isBlank()) current.totalMinor else spentMinor,
+                        current.totalMinor,
                         settings.currency.code
                     ),
                     summaryExpenseCount = visible.size,

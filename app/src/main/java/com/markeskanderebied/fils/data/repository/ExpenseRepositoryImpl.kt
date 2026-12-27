@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.data.repository
 
+import com.markeskanderebied.fils.core.SearchPattern
 import com.markeskanderebied.fils.data.local.ExpenseDao
 import com.markeskanderebied.fils.data.local.toDomain
 import com.markeskanderebied.fils.data.local.toEntity
@@ -21,6 +22,28 @@ class ExpenseRepositoryImpl @Inject constructor(
 
     override fun observeTotal(startMillis: Long, endMillisExclusive: Long): Flow<Long> =
         dao.observeTotalBetween(startMillis, endMillisExclusive)
+
+    override fun observeFilteredExpenses(
+        startMillis: Long,
+        endMillisExclusive: Long,
+        category: Category?,
+        query: String
+    ): Flow<List<Expense>> =
+        dao.observeFiltered(startMillis, endMillisExclusive, category?.name, SearchPattern.contains(query))
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeFilteredTotal(
+        startMillis: Long,
+        endMillisExclusive: Long,
+        category: Category?,
+        query: String
+    ): Flow<Long> =
+        dao.observeFilteredTotal(
+            startMillis,
+            endMillisExclusive,
+            category?.name,
+            SearchPattern.contains(query)
+        )
 
     override fun observeCategoryTotals(
         startMillis: Long,
