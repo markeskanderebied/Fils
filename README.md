@@ -6,6 +6,12 @@ An offline-first expense tracker for Android. Everything lives on the device: no
 
 Built as a portfolio project, one real change at a time, with every push built and tested in CI.
 
+## Download
+
+The latest build is on the [releases page](https://github.com/markeskanderebied/Fils/releases/latest). Download `fils-1.0.0-debug.apk`, open it on the phone and allow installing from this source when Android asks.
+
+It is the APK the CI run builds and tests, and it is **debug-signed**: that is what lets it install without a Play Store listing. Android shows the "unknown source" prompt once, and Play Protect may ask to scan it. It needs Android 7 or newer, and there is no account, no sign-up and nothing to configure before the list appears.
+
 ## Screenshots
 
 | The month | Adding an expense |
