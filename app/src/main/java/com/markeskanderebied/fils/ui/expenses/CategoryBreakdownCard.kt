@@ -37,6 +37,7 @@ fun CategoryBreakdownCard(items: List<CategoryBreakdownItem>) {
                 text = stringResource(R.string.breakdown_title),
                 style = MaterialTheme.typography.titleSmall
             )
+            MonthlyChart(items)
             items.forEach { item -> BreakdownRow(item) }
         }
     }

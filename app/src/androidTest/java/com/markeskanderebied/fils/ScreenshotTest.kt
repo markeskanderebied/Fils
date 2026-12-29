@@ -51,6 +51,26 @@ class ScreenshotTest {
         val light = capture("01-month.png")
         assertTrue("the light screen should be light", brightness(light) > 0.6f)
 
+        // The per-category chart sits in the summary card, just below the fold on the
+        // first picture, so scroll it into view and take one of its own.
+        device.swipe(
+            device.displayWidth / 2,
+            device.displayHeight * 3 / 4,
+            device.displayWidth / 2,
+            device.displayHeight / 2,
+            12
+        )
+        Thread.sleep(600)
+        capture("07-chart.png")
+        device.swipe(
+            device.displayWidth / 2,
+            device.displayHeight / 2,
+            device.displayWidth / 2,
+            device.displayHeight * 3 / 4,
+            12
+        )
+        Thread.sleep(400)
+
         val addButton = device.wait(Until.findObject(By.text("Add expense")), 5_000)
             ?: device.wait(Until.findObject(By.textContains("Add")), 5_000)
         if (addButton != null) {

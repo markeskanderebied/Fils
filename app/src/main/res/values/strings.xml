@@ -117,6 +117,8 @@
     <string name="import_nothing">Nothing in that file could be read</string>
     <string name="error_import">Could not read that file</string>
 
+    <string name="chart_bar_description">%1$s: %2$s, %3$s of the month</string>
+
     <!-- Categories -->
     <string name="category_food">Food</string>
     <string name="category_transport">Transport</string>

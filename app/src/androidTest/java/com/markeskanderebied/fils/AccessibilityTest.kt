@@ -41,9 +41,21 @@ class AccessibilityTest {
         // Every delete button names its expense, so TalkBack never reads a bare "Delete".
         val delete = device.wait(Until.findObject(By.descStartsWith("Delete ")), 5_000)
         assertTrue("a row's delete button should name its expense", delete != null)
+        // A row can sit half under the bottom edge of the screen, and a clipped node
+        // reports only the part you can see, so scroll the list before measuring it.
+        device.swipe(
+            device.displayWidth / 2,
+            device.displayHeight * 3 / 4,
+            device.displayWidth / 2,
+            device.displayHeight / 2,
+            10
+        )
+        Thread.sleep(600)
+        val rowButton = device.wait(Until.findObject(By.descStartsWith("Delete ")), 5_000)
+        assertTrue("a row's delete button should still name its expense", rowButton != null)
         assertTrue(
-            "the delete button should be at least 48dp tall",
-            delete!!.visibleBounds.height() >= minTarget
+            "the delete button should be at least 48dp tall, was ${rowButton!!.visibleBounds.height()} px",
+            rowButton.visibleBounds.height() >= minTarget
         )
 
         // The month arrows say which way they go.

@@ -121,6 +121,8 @@
     <string name="import_nothing">لم يُقرأ شيء من هذا الملف</string>
     <string name="error_import">تعذّرت قراءة هذا الملف</string>
 
+    <string name="chart_bar_description">%1$s: %2$s، %3$s من الشهر</string>
+
     <!-- Categories -->
     <string name="category_food">طعام</string>
     <string name="category_transport">مواصلات</string>

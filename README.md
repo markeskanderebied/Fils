@@ -16,7 +16,7 @@ It is the APK the CI run builds and tests, and it is **debug-signed**: that is w
 
 | The month | Adding an expense |
 | --- | --- |
-| <img src="docs/screenshots/01-month.png" width="300" alt="The month view: total, category bars and expense rows"> | <img src="docs/screenshots/02-add-expense.png" width="300" alt="The New expense dialog over the list"> |
+| <img src="docs/screenshots/01-month.png" width="300" alt="The month view: total, the chart of spending per category, and expense rows"> | <img src="docs/screenshots/02-add-expense.png" width="300" alt="The New expense dialog over the list"> |
 
 | A month with nothing in it | The same month in dark mode |
 | --- | --- |
@@ -26,7 +26,7 @@ It is the APK the CI run builds and tests, and it is **debug-signed**: that is w
 | --- | --- |
 | <img src="docs/screenshots/06-settings.png" width="300" alt="The settings screen with currency and theme choices"> | |
 
-The pictures are taken on the emulator by `ScreenshotTest` during the CI run and uploaded as the `screenshots` artifact of that run, so they show the app as the tests last saw it rather than a mockup. The dark one comes with a check on the pixels: if the screen is not actually dark, the job fails. They are captured with the app's own palette on purpose; on a real phone running Android 12 or newer, the colours follow the wallpaper instead.
+The pictures are taken on the emulator by `ScreenshotTest` during the CI run and uploaded as the `screenshots` artifact of that run, so they show the app as the tests last saw it rather than a mockup. The month picture carries the per-category chart, which the app draws itself with Compose Canvas. The dark one comes with a check on the pixels: if the screen is not actually dark, the job fails. They are captured with the app's own palette on purpose; on a real phone running Android 12 or newer, the colours follow the wallpaper instead.
 
 ## What it does
 
@@ -99,6 +99,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **A duplicate is the same expense, not the same text.** `ImportExpensesUseCase` compares a row to what is already stored on title, amount, category and day, ignoring the time of day, because a file written on another phone will not agree with this one to the millisecond. That makes importing the same file twice a no-op instead of a doubled month, and it still lets the same coffee on two different days count twice.
 
+**The chart is a Canvas, not a library.** `MonthlyChart` draws one rounded column per category with `drawRoundRect`, sized against the biggest category in the month, and takes its colours from the theme so it follows light, dark and the wallpaper palette. The amounts beside it are the strings the view model already formatted in the user's currency, so changing the currency changes the chart too. `chartBars` is a plain function, so the sizing is unit-tested without an emulator.
+
 **The breakdown is a GROUP BY, not a loop over the list.** SQLite returns one row per category, biggest first, and the screen only turns those numbers into bars. The bars are plain Compose boxes filled to a fraction, so there is no chart dependency to carry.
 
 **Budgets are a table, not a preference.** A category has at most one budget, so the category is the primary key and saving twice replaces the row. That is database version 2, with a 1 -> 2 migration that only creates the new table; Room validates the result the first time an existing install opens it.
@@ -137,6 +139,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month, and the one sentence it reads out to a screen reader
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
+- `ChartBarsTest` - the month chart's columns: the biggest category fills the frame, a tiny share still draws, an empty or all-zero month draws nothing, and the order is kept
 - `SearchPatternTest` - the search text becomes a `LIKE` pattern: spaces trimmed, a blank query matching everything, and `%`, `_` and backslash escaped so they stay characters
 - `ExpenseCsvTest` / `BuildMonthCsvUseCaseTest` - the CSV header, ordering, amount and date formats, quoting, and that only the requested month is exported
 - `ExpenseCsvParseTest` - a written file reads back as the same expenses, a note with a comma or a quote survives, the header is optional, and rows with a bad date, an unknown category or a zero amount are counted instead of guessed
