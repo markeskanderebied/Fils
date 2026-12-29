@@ -29,6 +29,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Cache Robolectric's Android jars
+        uses: actions/cache@v4
+        with:
+          # Robolectric downloads the Android jar its tests run against into the
+          # local Maven repository. That download has failed on a runner before,
+          # failing every Robolectric test with an IOException before the code ran,
+          # so the jars are kept between runs.
+          path: ~/.m2/repository
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
+
       - name: Assemble debug build and run unit tests
         run: ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest
 
@@ -66,6 +78,18 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache Robolectric's Android jars
+        uses: actions/cache@v4
+        with:
+          # Robolectric downloads the Android jar its tests run against into the
+          # local Maven repository. That download has failed on a runner before,
+          # failing every Robolectric test with an IOException before the code ran,
+          # so the jars are kept between runs.
+          path: ~/.m2/repository
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
 
       - name: Enable KVM for the emulator
         run: |
