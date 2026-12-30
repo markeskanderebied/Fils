@@ -119,6 +119,11 @@
 
     <string name="chart_bar_description">%1$s: %2$s, %3$s of the month</string>
 
+    <string name="budget_channel_name">Budget alerts</string>
+    <string name="budget_channel_description">Tells you when a category goes over its monthly budget</string>
+    <string name="budget_alert_title">%1$s is over budget</string>
+    <string name="budget_alert_text">%1$s spent of %2$s this month</string>
+
     <!-- Categories -->
     <string name="category_food">Food</string>
     <string name="category_transport">Transport</string>

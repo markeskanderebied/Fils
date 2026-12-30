@@ -1,6 +1,8 @@
 package com.markeskanderebied.fils.ui
 
 import com.markeskanderebied.fils.core.PeriodLabels
+import com.markeskanderebied.fils.domain.FakeBudgetAlertRepository
+import com.markeskanderebied.fils.domain.FakeBudgetNotifier
 import com.markeskanderebied.fils.domain.FakeBudgetRepository
 import com.markeskanderebied.fils.domain.FakeExpenseRepository
 import com.markeskanderebied.fils.domain.FakeSettingsRepository
@@ -11,6 +13,7 @@ import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.model.MonthBounds
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
+import com.markeskanderebied.fils.domain.usecase.CheckBudgetAlertsUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ExportAllExpensesUseCase
@@ -60,6 +63,13 @@ class ExpenseListViewModelTest {
         buildMonthCsvUseCase = BuildMonthCsvUseCase(repository),
         exportAllExpenses = ExportAllExpensesUseCase(repository),
         importExpenses = ImportExpensesUseCase(repository),
+        checkBudgetAlerts = CheckBudgetAlertsUseCase(
+            budgets = budgetRepository,
+            expenses = repository,
+            alerts = FakeBudgetAlertRepository(),
+            notifier = FakeBudgetNotifier(),
+            settings = settingsRepository
+        ),
         restoreExpenseUseCase = RestoreExpenseUseCase(repository)
     )
 

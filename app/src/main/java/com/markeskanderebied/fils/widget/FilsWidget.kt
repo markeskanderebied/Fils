@@ -24,7 +24,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.compose.ui.platform.LocalContext
 import com.markeskanderebied.fils.R
-import com.markeskanderebied.fils.ui.expenses.labelRes
+import com.markeskanderebied.fils.core.labelRes
 import com.markeskanderebied.fils.domain.model.MonthBounds
 import com.markeskanderebied.fils.domain.model.Settings
 import dagger.hilt.android.EntryPointAccessors

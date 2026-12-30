@@ -6,15 +6,29 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [ExpenseEntity::class, BudgetEntity::class],
-    version = 2,
+    entities = [ExpenseEntity::class, BudgetEntity::class, BudgetAlertEntity::class],
+    version = 3,
     exportSchema = true
 )
 abstract class FilsDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun budgetAlertDao(): BudgetAlertDao
 
     companion object {
+
+        /** Version 3 adds the record of which budgets have already spoken this month. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `budget_alerts` (" +
+                        "`category` TEXT NOT NULL, " +
+                        "`monthStartMillis` INTEGER NOT NULL, " +
+                        "`alertedAtMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`category`, `monthStartMillis`))"
+                )
+            }
+        }
         const val NAME = "fils.db"
 
         /** Version 2 adds the budgets table. The expenses table is untouched. */

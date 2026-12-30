@@ -1,8 +1,12 @@
 package com.markeskanderebied.fils.di
 
+import com.markeskanderebied.fils.data.notifications.AndroidBudgetNotifier
+import com.markeskanderebied.fils.data.repository.BudgetAlertRepositoryImpl
 import com.markeskanderebied.fils.data.repository.BudgetRepositoryImpl
 import com.markeskanderebied.fils.data.repository.ExpenseRepositoryImpl
 import com.markeskanderebied.fils.data.repository.SettingsRepositoryImpl
+import com.markeskanderebied.fils.domain.notifications.BudgetNotifier
+import com.markeskanderebied.fils.domain.repository.BudgetAlertRepository
 import com.markeskanderebied.fils.domain.repository.BudgetRepository
 import com.markeskanderebied.fils.domain.repository.ExpenseRepository
 import com.markeskanderebied.fils.domain.repository.SettingsRepository
@@ -27,4 +31,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBudgetAlertRepository(impl: BudgetAlertRepositoryImpl): BudgetAlertRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBudgetNotifier(impl: AndroidBudgetNotifier): BudgetNotifier
 }

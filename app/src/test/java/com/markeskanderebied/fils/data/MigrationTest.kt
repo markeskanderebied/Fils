@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
+import com.markeskanderebied.fils.data.local.BudgetAlertEntity
 import com.markeskanderebied.fils.data.local.BudgetEntity
 import com.markeskanderebied.fils.data.local.FilsDatabase
 import kotlinx.coroutines.flow.first
@@ -66,7 +67,7 @@ class MigrationTest {
         writeVersionOneDatabase()
 
         val database = Room.databaseBuilder(context, FilsDatabase::class.java, databaseName)
-            .addMigrations(FilsDatabase.MIGRATION_1_2)
+            .addMigrations(FilsDatabase.MIGRATION_1_2, FilsDatabase.MIGRATION_2_3)
             .build()
         try {
             val expenses = database.expenseDao().observeBetween(0L, Long.MAX_VALUE).first()
@@ -77,6 +78,42 @@ class MigrationTest {
             assertTrue(database.budgetDao().observeAll().first().isEmpty())
             database.budgetDao().upsert(BudgetEntity(category = "FOOD", amountMinor = 50_000L))
             assertEquals(1, database.budgetDao().observeAll().first().size)
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun writeVersionTwoDatabase() {
+        writeVersionOneDatabase()
+        val file = context.getDatabasePath(databaseName)
+        val database = SQLiteDatabase.openOrCreateDatabase(file, null)
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `budgets` (" +
+                "`category` TEXT NOT NULL, " +
+                "`amountMinor` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`category`))"
+        )
+        database.execSQL("INSERT INTO budgets (category, amountMinor) VALUES ('FOOD', 50000)")
+        database.version = 2
+        database.close()
+    }
+
+    @Test
+    fun `upgrading from 2 to 3 keeps the budgets and adds the alert record`() = runTest {
+        writeVersionTwoDatabase()
+
+        val database = Room.databaseBuilder(context, FilsDatabase::class.java, databaseName)
+            .addMigrations(FilsDatabase.MIGRATION_1_2, FilsDatabase.MIGRATION_2_3)
+            .build()
+        try {
+            assertEquals(1, database.budgetDao().observeAll().first().size)
+            assertEquals(0, database.budgetAlertDao().countFor("FOOD", 1_000L))
+
+            database.budgetAlertDao().insert(
+                BudgetAlertEntity(category = "FOOD", monthStartMillis = 1_000L, alertedAtMillis = 2_000L)
+            )
+            assertEquals(1, database.budgetAlertDao().countFor("FOOD", 1_000L))
+            assertEquals(0, database.budgetAlertDao().countFor("FOOD", 5_000L))
         } finally {
             database.close()
         }

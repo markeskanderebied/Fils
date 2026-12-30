@@ -15,7 +15,9 @@ import com.markeskanderebied.fils.domain.model.MonthRange
 import com.markeskanderebied.fils.domain.model.MonthlyBudget
 import com.markeskanderebied.fils.domain.model.Settings
 import com.markeskanderebied.fils.domain.usecase.AddExpenseUseCase
+import com.markeskanderebied.fils.domain.usecase.BudgetAlertOutcome
 import com.markeskanderebied.fils.domain.usecase.BuildMonthCsvUseCase
+import com.markeskanderebied.fils.domain.usecase.CheckBudgetAlertsUseCase
 import com.markeskanderebied.fils.domain.usecase.ClearBudgetUseCase
 import com.markeskanderebied.fils.domain.usecase.DeleteExpenseUseCase
 import com.markeskanderebied.fils.domain.usecase.ExportAllExpensesUseCase
@@ -129,6 +131,7 @@ class ExpenseListViewModel @Inject constructor(
     private val buildMonthCsvUseCase: BuildMonthCsvUseCase,
     private val exportAllExpenses: ExportAllExpensesUseCase,
     private val importExpenses: ImportExpensesUseCase,
+    private val checkBudgetAlerts: CheckBudgetAlertsUseCase,
     private val restoreExpenseUseCase: RestoreExpenseUseCase
 ) : ViewModel() {
 
@@ -154,6 +157,14 @@ class ExpenseListViewModel @Inject constructor(
 
     /** What the last import did, until the screen has said it. */
     val importEvent: StateFlow<ImportSummary?> = importFlow.asStateFlow()
+
+    private val permissionFlow = MutableStateFlow(false)
+
+    /** True when a budget alert is waiting for the notification permission. */
+    val notificationPermissionEvent: StateFlow<Boolean> = permissionFlow.asStateFlow()
+
+    /** The app asks for notifications once; a no is an answer, not a question again. */
+    private var askedForNotifications = false
 
     /** The expense just deleted, while the screen still offers to bring it back. */
     val undoEvent: StateFlow<Expense?> = undoFlow.asStateFlow()
@@ -327,20 +338,30 @@ class ExpenseListViewModel @Inject constructor(
     /** Pass null to remove the budget of the category the list is filtered to. */
     fun saveBudget(amountMinor: Long?) {
         val category = categoryFilter.value ?: return
-        submit(UiError.SAVE_BUDGET) {
-            if (amountMinor == null) {
-                clearBudgetUseCase(category)
-            } else {
-                setBudgetUseCase(MonthlyBudget(category = category, amountMinor = amountMinor))
-            }
-        }
+        submit(
+            failure = UiError.SAVE_BUDGET,
+            write = {
+                if (amountMinor == null) {
+                    clearBudgetUseCase(category)
+                } else {
+                    setBudgetUseCase(MonthlyBudget(category = category, amountMinor = amountMinor))
+                }
+            },
+            onSuccess = ::checkAlerts
+        )
     }
 
-    fun add(draft: ExpenseDraft) =
-        submit(UiError.SAVE_EXPENSE) { addExpenseUseCase(draft) }
+    fun add(draft: ExpenseDraft) = submit(
+        failure = UiError.SAVE_EXPENSE,
+        write = { addExpenseUseCase(draft) },
+        onSuccess = ::checkAlerts
+    )
 
-    fun update(expense: Expense, draft: ExpenseDraft) =
-        submit(UiError.UPDATE_EXPENSE) { updateExpenseUseCase(expense.id, draft) }
+    fun update(expense: Expense, draft: ExpenseDraft) = submit(
+        failure = UiError.UPDATE_EXPENSE,
+        write = { updateExpenseUseCase(expense.id, draft) },
+        onSuccess = ::checkAlerts
+    )
 
     fun delete(expense: Expense) {
         viewModelScope.launch {
@@ -353,7 +374,11 @@ class ExpenseListViewModel @Inject constructor(
     fun undoDelete() {
         val expense = undoFlow.value ?: return
         undoFlow.value = null
-        submit(UiError.RESTORE_EXPENSE) { restoreExpenseUseCase(expense) }
+        submit(
+            failure = UiError.RESTORE_EXPENSE,
+            write = { restoreExpenseUseCase(expense) },
+            onSuccess = ::checkAlerts
+        )
     }
 
     /** The screen calls this when the offer to undo has gone away. */
@@ -390,7 +415,10 @@ class ExpenseListViewModel @Inject constructor(
     fun importCsv(text: String) {
         viewModelScope.launch {
             runCatching { importExpenses(text) }
-                .onSuccess { summary -> importFlow.value = summary }
+                .onSuccess { summary ->
+                    importFlow.value = summary
+                    checkAlerts()
+                }
                 .onFailure { errorFlow.value = UiError.IMPORT }
         }
     }
@@ -399,14 +427,40 @@ class ExpenseListViewModel @Inject constructor(
         importFlow.value = null
     }
 
+    fun notificationPermissionAnswered() {
+        permissionFlow.value = false
+    }
+
+    /**
+     * Runs after every write: a category that has just gone over its budget speaks up
+     * once this month. A permission the app does not have turns into one question on
+     * the screen, and nothing at all if the user says no.
+     */
+    private fun checkAlerts() {
+        viewModelScope.launch {
+            runCatching { checkBudgetAlerts() }.onSuccess { outcome ->
+                if (outcome == BudgetAlertOutcome.NEEDS_PERMISSION && !askedForNotifications) {
+                    askedForNotifications = true
+                    permissionFlow.value = true
+                }
+            }
+        }
+    }
+
     fun dismissError() {
         errorFlow.value = null
     }
 
     /** Runs a write in the view model scope and surfaces any rejection to the screen. */
-    private fun submit(failure: UiError, write: suspend () -> Result<*>) {
+    private fun submit(
+        failure: UiError,
+        write: suspend () -> Result<*>,
+        onSuccess: () -> Unit = {}
+    ) {
         viewModelScope.launch {
-            write().onFailure { errorFlow.value = failure }
+            write()
+                .onSuccess { onSuccess() }
+                .onFailure { errorFlow.value = failure }
         }
     }
 

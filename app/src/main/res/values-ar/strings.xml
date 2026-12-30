@@ -123,6 +123,11 @@
 
     <string name="chart_bar_description">%1$s: %2$s، %3$s من الشهر</string>
 
+    <string name="budget_channel_name">تنبيهات الميزانية</string>
+    <string name="budget_channel_description">يخبرك عندما تتجاوز فئة ميزانيتها الشهرية</string>
+    <string name="budget_alert_title">%1$s تجاوزت الميزانية</string>
+    <string name="budget_alert_text">أُنفق %1$s من %2$s هذا الشهر</string>
+
     <!-- Categories -->
     <string name="category_food">طعام</string>
     <string name="category_transport">مواصلات</string>

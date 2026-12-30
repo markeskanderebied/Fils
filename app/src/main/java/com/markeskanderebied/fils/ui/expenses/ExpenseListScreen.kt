@@ -1,6 +1,8 @@
 package com.markeskanderebied.fils.ui.expenses
 
+import android.Manifest
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -83,6 +85,7 @@ fun ExpenseListScreen(
     val share by viewModel.shareEvent.collectAsStateWithLifecycle()
     val allCsv by viewModel.allCsvEvent.collectAsStateWithLifecycle()
     val importSummary by viewModel.importEvent.collectAsStateWithLifecycle()
+    val needsNotificationPermission by viewModel.notificationPermissionEvent.collectAsStateWithLifecycle()
     val undo by viewModel.undoEvent.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -96,6 +99,19 @@ fun ExpenseListScreen(
     var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editing = state.expenses.firstOrNull { it.id == editingId }
     val deleting = state.expenses.firstOrNull { it.id == deletingId }
+
+    val askForNotifications = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { viewModel.notificationPermissionAnswered() }
+
+    LaunchedEffect(needsNotificationPermission) {
+        if (!needsNotificationPermission) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.notificationPermissionAnswered()
+        }
+    }
 
     val createCsvFile = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
