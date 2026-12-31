@@ -83,6 +83,15 @@ class FakeExpenseRepository : ExpenseRepository {
         return title.contains(needle, ignoreCase = true) || note.contains(needle, ignoreCase = true)
     }
 
+    override suspend fun recurringExpenses(): List<Expense> =
+        expenses.value.filter { it.repeatMonthly }.sortedBy { it.dateMillis }
+
+    override suspend fun setRepeating(id: Long, repeating: Boolean) {
+        expenses.value = expenses.value.map { existing ->
+            if (existing.id == id) existing.copy(repeatMonthly = repeating) else existing
+        }
+    }
+
     override suspend fun allExpenses(): List<Expense> =
         expenses.value.sortedWith(compareBy({ it.dateMillis }, { it.id }))
 

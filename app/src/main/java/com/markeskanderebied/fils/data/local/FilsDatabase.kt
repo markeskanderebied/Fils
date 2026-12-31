@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ExpenseEntity::class, BudgetEntity::class, BudgetAlertEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class FilsDatabase : RoomDatabase() {
@@ -16,6 +16,15 @@ abstract class FilsDatabase : RoomDatabase() {
     abstract fun budgetAlertDao(): BudgetAlertDao
 
     companion object {
+
+        /** Version 4 adds the monthly repeat flag to an expense. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `expenses` ADD COLUMN `repeatMonthly` INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
 
         /** Version 3 adds the record of which budgets have already spoken this month. */
         val MIGRATION_2_3 = object : Migration(2, 3) {

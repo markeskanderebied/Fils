@@ -67,7 +67,11 @@ class MigrationTest {
         writeVersionOneDatabase()
 
         val database = Room.databaseBuilder(context, FilsDatabase::class.java, databaseName)
-            .addMigrations(FilsDatabase.MIGRATION_1_2, FilsDatabase.MIGRATION_2_3)
+            .addMigrations(
+                FilsDatabase.MIGRATION_1_2,
+                FilsDatabase.MIGRATION_2_3,
+                FilsDatabase.MIGRATION_3_4
+            )
             .build()
         try {
             val expenses = database.expenseDao().observeBetween(0L, Long.MAX_VALUE).first()
@@ -103,7 +107,11 @@ class MigrationTest {
         writeVersionTwoDatabase()
 
         val database = Room.databaseBuilder(context, FilsDatabase::class.java, databaseName)
-            .addMigrations(FilsDatabase.MIGRATION_1_2, FilsDatabase.MIGRATION_2_3)
+            .addMigrations(
+                FilsDatabase.MIGRATION_1_2,
+                FilsDatabase.MIGRATION_2_3,
+                FilsDatabase.MIGRATION_3_4
+            )
             .build()
         try {
             assertEquals(1, database.budgetDao().observeAll().first().size)
@@ -114,6 +122,40 @@ class MigrationTest {
             )
             assertEquals(1, database.budgetAlertDao().countFor("FOOD", 1_000L))
             assertEquals(0, database.budgetAlertDao().countFor("FOOD", 5_000L))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun `upgrading from 3 to 4 keeps every expense and adds the repeat flag`() = runTest {
+        writeVersionTwoDatabase()
+        // A version 3 database is version 2 plus the alert record.
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(databaseName), null).use { db ->
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `budget_alerts` (" +
+                    "`category` TEXT NOT NULL, " +
+                    "`monthStartMillis` INTEGER NOT NULL, " +
+                    "`alertedAtMillis` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`category`, `monthStartMillis`))"
+            )
+            db.version = 3
+        }
+
+        val database = Room.databaseBuilder(context, FilsDatabase::class.java, databaseName)
+            .addMigrations(
+                FilsDatabase.MIGRATION_1_2,
+                FilsDatabase.MIGRATION_2_3,
+                FilsDatabase.MIGRATION_3_4
+            )
+            .build()
+        try {
+            val expenses = database.expenseDao().observeBetween(0L, Long.MAX_VALUE).first()
+            assertEquals(1, expenses.size)
+            assertEquals(false, expenses.single().repeatMonthly)
+
+            database.expenseDao().setRepeating(expenses.single().id, true)
+            assertEquals(1, database.expenseDao().recurring().size)
         } finally {
             database.close()
         }

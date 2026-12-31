@@ -9,7 +9,8 @@ fun ExpenseEntity.toDomain(): Expense = Expense(
     amountMinor = amountMinor,
     category = Category.fromStorage(category),
     dateMillis = dateMillis,
-    note = note
+    note = note,
+    repeatMonthly = repeatMonthly
 )
 
 fun Expense.toEntity(): ExpenseEntity = ExpenseEntity(
@@ -18,5 +19,6 @@ fun Expense.toEntity(): ExpenseEntity = ExpenseEntity(
     amountMinor = amountMinor,
     category = category.name,
     dateMillis = dateMillis,
-    note = note
+    note = note,
+    repeatMonthly = repeatMonthly
 )

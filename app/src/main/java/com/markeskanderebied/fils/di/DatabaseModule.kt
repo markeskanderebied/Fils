@@ -25,7 +25,11 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): FilsDatabase =
         Room.databaseBuilder(context, FilsDatabase::class.java, FilsDatabase.NAME)
             .addCallback(SeedDemoDataCallback)
-            .addMigrations(FilsDatabase.MIGRATION_1_2, FilsDatabase.MIGRATION_2_3)
+            .addMigrations(
+                FilsDatabase.MIGRATION_1_2,
+                FilsDatabase.MIGRATION_2_3,
+                FilsDatabase.MIGRATION_3_4
+            )
             .build()
 
     @Provides

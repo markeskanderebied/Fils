@@ -18,6 +18,7 @@ import com.markeskanderebied.fils.domain.model.ThemeMode
 import com.markeskanderebied.fils.ui.expenses.ExpenseListScreen
 import com.markeskanderebied.fils.ui.settings.SettingsScreen
 import com.markeskanderebied.fils.ui.settings.SettingsViewModel
+import com.markeskanderebied.fils.work.RecurringWork
 import com.markeskanderebied.fils.ui.theme.FilsTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -28,6 +29,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A monthly repeat lands whether or not the app is open; this only asks for it.
+        RecurringWork.schedule(this)
         enableEdgeToEdge()
         // The screenshot test asks for the app's own palette, so the README shows the
         // design rather than whatever wallpaper the emulator happens to ship with.

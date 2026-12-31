@@ -69,6 +69,13 @@ interface ExpenseDao {
         pattern: String
     ): Flow<Long>
 
+    /** The expenses that repeat monthly, oldest first: the templates to carry forward. */
+    @Query("SELECT * FROM expenses WHERE repeatMonthly = 1 ORDER BY dateMillis ASC, id ASC")
+    suspend fun recurring(): List<ExpenseEntity>
+
+    @Query("UPDATE expenses SET repeatMonthly = :repeating WHERE id = :id")
+    suspend fun setRepeating(id: Long, repeating: Boolean)
+
     /** Everything, oldest first, for a full export. */
     @Query("SELECT * FROM expenses ORDER BY dateMillis ASC, id ASC")
     suspend fun all(): List<ExpenseEntity>

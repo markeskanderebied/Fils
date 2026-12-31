@@ -631,7 +631,10 @@ private fun ExpenseRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = expense.title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = stringResource(R.string.row_hint, expense.category.labelText()),
+                    text = stringResource(
+                        if (expense.repeatMonthly) R.string.row_hint_monthly else R.string.row_hint,
+                        expense.category.labelText()
+                    ),
                     style = MaterialTheme.typography.bodySmall
                 )
             }

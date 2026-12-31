@@ -28,6 +28,10 @@ interface ExpenseRepository {
     ): Flow<Long>
     /** One total per category in the window, biggest first. */
     fun observeCategoryTotals(startMillis: Long, endMillisExclusive: Long): Flow<List<CategoryTotal>>
+    /** The expenses marked as repeating monthly, oldest first. */
+    suspend fun recurringExpenses(): List<Expense>
+    /** Marks or unmarks one expense as the live repeat for its category of spending. */
+    suspend fun setRepeating(id: Long, repeating: Boolean)
     /** Every expense, oldest first, for a full export. */
     suspend fun allExpenses(): List<Expense>
     /** Writes many rows at once, for an import. */

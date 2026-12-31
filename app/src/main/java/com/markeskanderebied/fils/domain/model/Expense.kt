@@ -19,7 +19,9 @@ data class Expense(
     val amountMinor: Long,
     val category: Category,
     val dateMillis: Long,
-    val note: String = ""
+    val note: String = "",
+    /** True when this is the newest occurrence of a monthly repeat. */
+    val repeatMonthly: Boolean = false
 )
 
 data class ExpenseDraft(
@@ -27,7 +29,8 @@ data class ExpenseDraft(
     val amountMinor: Long,
     val category: Category,
     val dateMillis: Long,
-    val note: String = ""
+    val note: String = "",
+    val repeatMonthly: Boolean = false
 )
 
 fun ExpenseDraft.toExpense(): Expense = Expense(
@@ -35,5 +38,6 @@ fun ExpenseDraft.toExpense(): Expense = Expense(
     amountMinor = amountMinor,
     category = category,
     dateMillis = dateMillis,
-    note = note.trim()
+    note = note.trim(),
+    repeatMonthly = repeatMonthly
 )

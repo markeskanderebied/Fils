@@ -1,5 +1,6 @@
 package com.markeskanderebied.fils.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -10,5 +11,8 @@ data class ExpenseEntity(
     val amountMinor: Long,
     val category: String,
     val dateMillis: Long,
-    val note: String
+    val note: String,
+    /** True on the newest occurrence of a monthly repeat. */
+    @ColumnInfo(defaultValue = "0")
+    val repeatMonthly: Boolean = false
 )

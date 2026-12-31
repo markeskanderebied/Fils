@@ -124,6 +124,9 @@
     <string name="budget_alert_title">%1$s is over budget</string>
     <string name="budget_alert_text">%1$s spent of %2$s this month</string>
 
+    <string name="repeat_monthly">Repeat monthly</string>
+    <string name="row_hint_monthly">%1$s · Monthly</string>
+
     <!-- Categories -->
     <string name="category_food">Food</string>
     <string name="category_transport">Transport</string>

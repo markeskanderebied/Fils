@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -269,5 +270,18 @@ class ExpenseDaoTest {
         val rows = dao.observeFiltered(0L, Long.MAX_VALUE, "FOOD", SearchPattern.contains("cake")).first()
 
         assertEquals(listOf("Coffee and cake"), rows.map { it.title })
+    }
+
+    @Test
+    fun `the repeating query returns only the marked rows`() = runTest {
+        val dao = database.expenseDao()
+        val rent = insert(title = "Rent", amountMinor = 45_000L, dateMillis = millisOf(2026, Calendar.DECEMBER, 15))
+        insert(title = "Coffee", amountMinor = 4_500L, dateMillis = millisOf(2026, Calendar.DECEMBER, 3))
+        dao.setRepeating(rent, true)
+
+        assertEquals(listOf("Rent"), dao.recurring().map { it.title })
+
+        dao.setRepeating(rent, false)
+        assertTrue(dao.recurring().isEmpty())
     }
 }

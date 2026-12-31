@@ -128,6 +128,9 @@
     <string name="budget_alert_title">%1$s تجاوزت الميزانية</string>
     <string name="budget_alert_text">أُنفق %1$s من %2$s هذا الشهر</string>
 
+    <string name="repeat_monthly">تتكرر شهريًا</string>
+    <string name="row_hint_monthly">%1$s · شهري</string>
+
     <!-- Categories -->
     <string name="category_food">طعام</string>
     <string name="category_transport">مواصلات</string>

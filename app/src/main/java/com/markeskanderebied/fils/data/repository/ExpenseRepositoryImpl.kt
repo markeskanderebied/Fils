@@ -53,6 +53,10 @@ class ExpenseRepositoryImpl @Inject constructor(
             rows.map { row -> CategoryTotal(Category.fromStorage(row.category), row.totalMinor) }
         }
 
+    override suspend fun recurringExpenses(): List<Expense> = dao.recurring().map { it.toDomain() }
+
+    override suspend fun setRepeating(id: Long, repeating: Boolean) = dao.setRepeating(id, repeating)
+
     override suspend fun allExpenses(): List<Expense> = dao.all().map { it.toDomain() }
 
     override suspend fun insertAll(expenses: List<Expense>) =
