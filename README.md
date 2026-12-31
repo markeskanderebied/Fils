@@ -45,6 +45,7 @@ The pictures are taken on the emulator by `ScreenshotTest` during the CI run and
 - Import from a file reads a CSV in that same format back in and adds the rows you do not have yet. It tells you what it did, and a row that is already stored is skipped rather than doubled.
 - Turn on Repeat monthly in the editor and the expense comes back on its own: WorkManager posts the next one on its day even if the app has been closed, a repeat is marked in the list, and switching the repeat off (in the same editor) stops it.
 - Go over a category's budget and the app tells you once: a notification on the channel of its own, at most once per category per month, never once per expense. Android 13 and newer asks for the notification permission the first time an alert is due, and a no means the app simply stops telling you.
+- Pick a currency other than EGP and the amounts are converted with a daily rate from open.er-api.com: the summary says what one pound buys and the day the rate is from, and with no network it keeps the rate it already has and still says which day that was.
 - The home-screen widget shows the month total and the category that took the biggest bite, so the home screen answers "how much, and on what" without opening the app.
 
 ## Try it
@@ -101,6 +102,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **A duplicate is the same expense, not the same text.** `ImportExpensesUseCase` compares a row to what is already stored on title, amount, category and day, ignoring the time of day, because a file written on another phone will not agree with this one to the millisecond. That makes importing the same file twice a no-op instead of a doubled month, and it still lets the same coffee on two different days count twice.
 
+**A rate is fetched once a day and never blocks the screen.** `RefreshExchangeRatesUseCase` asks open.er-api.com for one pound in the currency on screen, at most once a day, and stores it in a `exchange_rates` row (database version 5). The line under the total shows the provider's own `time_last_update_unix` date, not the moment the app fetched it, because a rate that is three days old is a different fact from one that is three minutes old. A failed fetch is not an error the user has to clear: the cached rate stays and keeps its date, and with no rate at all the amounts stay in pounds rather than wearing a currency they were never converted into. frankfurter.app would have been the tidier source, but its rates are the ECB set and the Egyptian pound is not in it, so the app uses open.er-api.com, which is keyless and quotes EGP directly.
+
 **A repeat is a row that hands the flag on.** `PostRecurringExpensesUseCase` reads the expenses marked as repeating and steps each one a month forward until it reaches today, so a phone that was off for two months gets both months, oldest first, and a bad row cannot loop more than twelve times. The newest occurrence is the one that carries the flag, which means "stop repeating" is one column on one row rather than a second table to keep in step. The schedule is WorkManager's: a daily check that survives reboots, plus one run when the app starts, so the day itself does not have to be a day the app was opened. `Calendar.add` does the clamping, so the 31st lands on the 28th in February.
 
 **An alert is a record, not a countdown.** `CheckBudgetAlertsUseCase` runs after every write and asks three questions about each budget: is the category over it, has this category already spoken this month, and will Android let the app post. The answer to the second lives in a `budget_alerts` row keyed by category and month, so a third expense in an overspent category is silent and the next month starts clean. When the permission is missing the alert is not recorded, so it still arrives once the user allows notifications. The Android side is one interface, `BudgetNotifier`, which keeps the rule testable without a phone.
@@ -137,7 +140,7 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `ExpenseListViewModelTest` - add, edit and delete each move the list and the month total, the category filter narrows both, a budget shows what is left or how far over it is, the breakdown splits the month by category, a rejected draft surfaces an error, and a read that throws becomes an error state that Try again clears
 - `SetBudgetUseCaseTest` - a budget has to be positive, setting it twice replaces it, clearing touches one category
 - `BudgetDaoTest` - the budgets table against real SQLite: insert, upsert over the same category, delete one
-- `MigrationTest` - a version 3 database upgrades to version 4 with its expenses intact and the repeat flag off, a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready, and a version 2 database upgrades to version 3 with its budgets intact and the alert record ready
+- `MigrationTest` - a version 4 database upgrades to version 5 with its expenses intact and the rate cache ready, a version 3 database upgrades to version 4 with its expenses intact and the repeat flag off, a version 1 database upgrades to version 2 with its expenses intact and the budgets table ready, and a version 2 database upgrades to version 3 with its budgets intact and the alert record ready
 - `ExpenseDaoTest` - the DAO against a real in-memory SQLite database: the month window, newest first, the per-category GROUP BY, update, delete, the whole history oldest first, a batch insert that hands back its ids, and the filtered query: one category of the window, a search over titles and notes whatever the case, a `%` in the search kept literal, a category and a search narrowing together, and a filtered total that equals the sum of the rows it returns
 - `ExpenseDaoInstrumentedTest` - the same queries on an emulator, where the SQLite build and the generated Room code are the ones users run, including the filtered query and its total
 - `AccessibilityTest` - on the emulator: every delete button names its expense, the month arrows say which way they go, and the chips, the add button and the delete button are at least 48dp tall
@@ -145,6 +148,9 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `RestoreExpenseUseCaseTest` - undo brings the row back with its id, amount, note and date
 - `WidgetSummaryTest` - the widget's total and top category, including an empty month, and the one sentence it reads out to a screen reader
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
+- `RefreshExchangeRatesUseCaseTest` - pounds need no rate, a missing rate is fetched and stored, today's rate is not fetched again, yesterday's is, a failed fetch keeps the cached rate and its date, and a failed first fetch leaves nothing behind
+- `ExchangeRateJsonTest` - the provider's answer is read strictly: the rate and its own date, a currency the answer does not carry, an error answer, an answer with no date, and rubbish are all refused
+- `ExchangeRateDaoTest` - the rate cache against real SQLite: nothing for a currency with no rate, both dates kept, and a newer rate replacing the older one
 - `PostRecurringExpensesUseCaseTest` - a repeat posts on its day and not before, only the newest occurrence stays marked, two missed months post both oldest first, the 31st lands on the last day of a short month, an ordinary expense is left alone, and stopping a repeat stops the posting
 - `CheckBudgetAlertsUseCaseTest` - a category over its budget speaks up once, a second expense in the same month is silent, the next month can speak again, spending under or exactly at the budget says nothing, two categories are two alerts, and without the permission nothing is posted or recorded until it is granted
 - `BudgetAlertDaoTest` - the alert record against real SQLite: nothing on a fresh database, a row remembered for its category and month only, and the same alert twice still one row
@@ -174,6 +180,7 @@ The badge at the top is that workflow.
 - [x] Monthly budget per category with a progress bar
 - [x] One notification when a category goes over its budget
 - [x] Monthly repeats posted by WorkManager
+- [x] Daily exchange rates, cached, with the provider's date on screen
 - [x] CSV export
 - [x] Export the whole history to a file, and import it back without duplicates
 - [x] Search the month

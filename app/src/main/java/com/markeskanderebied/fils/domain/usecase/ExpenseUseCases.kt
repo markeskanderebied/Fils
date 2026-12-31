@@ -3,10 +3,12 @@ package com.markeskanderebied.fils.domain.usecase
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.Expense
+import com.markeskanderebied.fils.domain.model.ExchangeRate
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.model.MonthBounds
 import com.markeskanderebied.fils.domain.model.MonthRange
 import com.markeskanderebied.fils.domain.model.toExpense
+import com.markeskanderebied.fils.domain.repository.ExchangeRateRepository
 import com.markeskanderebied.fils.domain.repository.ExpenseRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +45,12 @@ class ObserveMonthlyTotalUseCase @Inject constructor(
             category,
             query
         )
+}
+
+class ObserveExchangeRateUseCase @Inject constructor(
+    private val repository: ExchangeRateRepository
+) {
+    operator fun invoke(code: String): Flow<ExchangeRate?> = repository.observe(code)
 }
 
 class ObserveCategoryTotalsUseCase @Inject constructor(

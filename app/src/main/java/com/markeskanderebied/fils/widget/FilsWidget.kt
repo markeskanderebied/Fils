@@ -44,7 +44,10 @@ class FilsWidget : GlanceAppWidget() {
             val totals by totalsFlow.collectAsState(initial = emptyList())
             val settings by settingsFlow.collectAsState(initial = Settings())
             WidgetContent(
-                summary = WidgetSummary.of(totalMinor, totals, settings.currency.code)
+                // The widget speaks in the currency the amounts are stored in: it has no
+                // rate of its own yet, and a pound total wearing a dollar sign would be
+                // worse than a pound total wearing a pound sign.
+                summary = WidgetSummary.of(totalMinor, totals, EGP)
             )
         }
     }
@@ -98,3 +101,5 @@ private fun WidgetContent(summary: WidgetSummary) {
         }
     }
 }
+
+private const val EGP = "EGP"

@@ -127,6 +127,9 @@
     <string name="repeat_monthly">Repeat monthly</string>
     <string name="row_hint_monthly">%1$s · Monthly</string>
 
+    <string name="rate_line">1 EGP = %1$s %2$s · %3$s</string>
+    <string name="rate_missing">No rate yet, amounts are in EGP</string>
+
     <!-- Categories -->
     <string name="category_food">Food</string>
     <string name="category_transport">Transport</string>

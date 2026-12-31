@@ -7,6 +7,8 @@ import com.markeskanderebied.fils.core.PeriodLabels
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.CategoryTotal
 import com.markeskanderebied.fils.domain.model.CsvExport
+import com.markeskanderebied.fils.domain.model.Currency
+import com.markeskanderebied.fils.domain.model.ExchangeRate
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
 import com.markeskanderebied.fils.domain.model.ImportSummary
@@ -24,7 +26,9 @@ import com.markeskanderebied.fils.domain.usecase.ExportAllExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ImportExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
+import com.markeskanderebied.fils.domain.usecase.ObserveExchangeRateUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
+import com.markeskanderebied.fils.domain.usecase.RefreshExchangeRatesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveSettingsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
 import com.markeskanderebied.fils.domain.usecase.RestoreExpenseUseCase
@@ -34,8 +38,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +82,15 @@ data class CategoryBreakdownItem(
     val shareLabel: String
 )
 
+/** The rate line under the total: what one pound buys, and the day the provider says. */
+data class RateUiState(
+    val perEgp: String,
+    val code: String,
+    val date: String,
+    /** False when no rate has ever been fetched, so the amounts are still in pounds. */
+    val hasRate: Boolean
+)
+
 data class ExpenseListUiState(
     /** The period's expenses, after the category filter and the search. */
     val expenses: List<Expense> = emptyList(),
@@ -90,6 +111,8 @@ data class ExpenseListUiState(
     val currencyCode: String = "EGP",
     val summaryTotalFormatted: String = MoneyFormatter.format(0L),
     val summaryExpenseCount: Int = 0,
+    /** The rate the amounts were converted with, when the currency is not the one stored. */
+    val rate: RateUiState? = null,
     val budget: BudgetUiState? = null,
     /** Budgets are monthly, so they only apply while the current month is on screen. */
     val canSetBudget: Boolean = false,
@@ -123,6 +146,8 @@ class ExpenseListViewModel @Inject constructor(
     observeCategoryTotals: ObserveCategoryTotalsUseCase,
     observeBudgets: ObserveBudgetsUseCase,
     observeSettings: ObserveSettingsUseCase,
+    observeRate: ObserveExchangeRateUseCase,
+    private val refreshRates: RefreshExchangeRatesUseCase,
     private val addExpenseUseCase: AddExpenseUseCase,
     private val updateExpenseUseCase: UpdateExpenseUseCase,
     private val deleteExpenseUseCase: DeleteExpenseUseCase,
@@ -172,11 +197,34 @@ class ExpenseListViewModel @Inject constructor(
     /** Bumped by [retry], which starts the reads again after a failure. */
     private val retryTicks = MutableStateFlow(0)
 
+    init {
+        // A rate is fetched once a day, off the main thread and never on the way to the
+        // screen: a failure leaves the cached rate in place.
+        viewModelScope.launch {
+            observeSettings().map { it.currency }.distinctUntilChanged().collect {
+                runCatching { refreshRates() }
+            }
+        }
+    }
+
     /**
      * The rows of the chosen window and its totals travel together, so the list and the
      * breakdown always describe the same period. A read that throws becomes a
      * [PeriodFailure] instead of killing the screen.
      */
+    /**
+     * The settings and the rate for the currency they name. A currency with no rate yet
+     * still produces a pair, with a null rate, so the screen can say so instead of
+     * showing pounds under a dollar sign.
+     */
+    private val settingsWithRate: Flow<Pair<Settings, ExchangeRate?>> = observeSettings()
+        .map { it.currency }
+        .distinctUntilChanged()
+        .flatMapLatest { currency ->
+            if (currency == Currency.EGP) flowOf(null) else observeRate(currency.code)
+        }
+        .combine(observeSettings()) { rate, settings -> settings to rate }
+
     /** The two things the user can narrow the period with, kept together for combine. */
     private val filters = combine(categoryFilter, searchQuery) { category, query ->
         category to query
@@ -211,9 +259,12 @@ class ExpenseListViewModel @Inject constructor(
         periodData,
         filters,
         errorFlow,
-        observeSettings()
-    ) { range, data, activeFilters, error, settings ->
+        settingsWithRate
+    ) { range, data, activeFilters, error, settingsAndRate: Pair<Settings, ExchangeRate?> ->
         val (category, query) = activeFilters
+        val settings = settingsAndRate.first
+        val rate = settingsAndRate.second
+        val money: (Long) -> String = { minor -> formatIn(settings.currency, rate, minor) }
         val currentMonth = MonthBounds.current()
         val isCurrentMonth = range == currentMonth
         val periodLabel = if (isCurrentMonth) {
@@ -268,13 +319,11 @@ class ExpenseListViewModel @Inject constructor(
                     },
                     // The total comes from the same WHERE clause as the rows, so the
                     // card and the list can never disagree about what is on screen.
-                    summaryTotalFormatted = MoneyFormatter.format(
-                        current.totalMinor,
-                        settings.currency.code
-                    ),
+                    summaryTotalFormatted = money(current.totalMinor),
+                    rate = rateState(settings.currency, rate),
                     summaryExpenseCount = visible.size,
                     budget = if (isCurrentMonth && category != null) {
-                        budgetState(current.budgets, category, categorySpentMinor, settings.currency.code)
+                        budgetState(current.budgets, category, categorySpentMinor, money)
                     } else {
                         null
                     },
@@ -283,7 +332,7 @@ class ExpenseListViewModel @Inject constructor(
                     // The breakdown describes the whole period, so it steps aside while
                     // one category is selected and the card already answers the question.
                     breakdown = if (category == null) {
-                        breakdownOf(current.totals, settings.currency.code)
+                        breakdownOf(current.totals, money)
                     } else {
                         emptyList()
                     },
@@ -468,13 +517,13 @@ class ExpenseListViewModel @Inject constructor(
         budgets: List<MonthlyBudget>,
         category: Category,
         spentMinor: Long,
-        currencyCode: String
+        money: (Long) -> String
     ): BudgetUiState? = budgets.firstOrNull { it.category == category }?.let { budget ->
         val remainingMinor = budget.amountMinor - spentMinor
         BudgetUiState(
             limitMinor = budget.amountMinor,
-            limitFormatted = MoneyFormatter.format(budget.amountMinor, currencyCode),
-            remainingFormatted = MoneyFormatter.format(abs(remainingMinor), currencyCode),
+            limitFormatted = money(budget.amountMinor),
+            remainingFormatted = money(abs(remainingMinor)),
             // SetBudgetUseCase refuses anything that is not positive, so this cannot divide by zero.
             spentFraction = (spentMinor.toFloat() / budget.amountMinor).coerceIn(0f, 1f),
             isOverBudget = remainingMinor < 0L
@@ -483,7 +532,7 @@ class ExpenseListViewModel @Inject constructor(
 
     private fun breakdownOf(
         totals: List<CategoryTotal>,
-        currencyCode: String
+        money: (Long) -> String
     ): List<CategoryBreakdownItem> {
         val periodTotalMinor = totals.sumOf { it.totalMinor }
         if (periodTotalMinor <= 0L) return emptyList()
@@ -491,10 +540,39 @@ class ExpenseListViewModel @Inject constructor(
             val share = total.totalMinor.toFloat() / periodTotalMinor
             CategoryBreakdownItem(
                 category = total.category,
-                totalFormatted = MoneyFormatter.format(total.totalMinor, currencyCode),
+                totalFormatted = money(total.totalMinor),
                 shareFraction = share.coerceIn(0f, 1f),
                 shareLabel = "${(share * 100).roundToInt()}%"
             )
         }
+    }
+
+    /**
+     * Amounts are stored in pounds. With another currency on screen they are converted
+     * with the rate the app has, and with no rate at all they stay pounds, labelled as
+     * pounds, rather than wearing a currency they were never converted into.
+     */
+    private fun formatIn(currency: Currency, rate: ExchangeRate?, minor: Long): String = when {
+        currency == Currency.EGP -> MoneyFormatter.format(minor, currency.code)
+        rate != null -> MoneyFormatter.format(
+            (minor * rate.perEgp).roundToLong(),
+            currency.code
+        )
+        else -> MoneyFormatter.format(minor, Currency.EGP.code)
+    }
+
+    private fun rateState(currency: Currency, rate: ExchangeRate?): RateUiState? {
+        if (currency == Currency.EGP) return null
+        if (rate == null) {
+            return RateUiState(perEgp = "", code = currency.code, date = "", hasRate = false)
+        }
+        val date = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
+            .format(Date(rate.providerUpdatedAtMillis))
+        return RateUiState(
+            perEgp = String.format(Locale.US, "%.4f", rate.perEgp),
+            code = currency.code,
+            date = date,
+            hasRate = true
+        )
     }
 }

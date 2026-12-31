@@ -131,6 +131,9 @@
     <string name="repeat_monthly">تتكرر شهريًا</string>
     <string name="row_hint_monthly">%1$s · شهري</string>
 
+    <string name="rate_line">1 جنيه = %1$s %2$s · %3$s</string>
+    <string name="rate_missing">لا يوجد سعر صرف بعد، المبالغ بالجنيه</string>
+
     <!-- Categories -->
     <string name="category_food">طعام</string>
     <string name="category_transport">مواصلات</string>

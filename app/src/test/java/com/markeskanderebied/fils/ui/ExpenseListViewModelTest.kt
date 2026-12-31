@@ -4,9 +4,12 @@ import com.markeskanderebied.fils.core.PeriodLabels
 import com.markeskanderebied.fils.domain.FakeBudgetAlertRepository
 import com.markeskanderebied.fils.domain.FakeBudgetNotifier
 import com.markeskanderebied.fils.domain.FakeBudgetRepository
+import com.markeskanderebied.fils.domain.FakeExchangeRateRepository
+import com.markeskanderebied.fils.domain.FakeExchangeRateSource
 import com.markeskanderebied.fils.domain.FakeExpenseRepository
 import com.markeskanderebied.fils.domain.FakeSettingsRepository
 import com.markeskanderebied.fils.domain.model.Currency
+import com.markeskanderebied.fils.domain.model.ExchangeRate
 import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Expense
 import com.markeskanderebied.fils.domain.model.ExpenseDraft
@@ -20,7 +23,9 @@ import com.markeskanderebied.fils.domain.usecase.ExportAllExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ImportExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveBudgetsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
+import com.markeskanderebied.fils.domain.usecase.ObserveExchangeRateUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
+import com.markeskanderebied.fils.domain.usecase.RefreshExchangeRatesUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveSettingsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
 import com.markeskanderebied.fils.domain.usecase.RestoreExpenseUseCase
@@ -48,6 +53,8 @@ class ExpenseListViewModelTest {
     private val repository = FakeExpenseRepository()
     private val budgetRepository = FakeBudgetRepository()
     private val settingsRepository = FakeSettingsRepository()
+    private val rateRepository = FakeExchangeRateRepository()
+    private val rateSource = FakeExchangeRateSource()
 
     private fun buildViewModel() = ExpenseListViewModel(
         observeExpenses = ObserveExpensesUseCase(repository),
@@ -55,6 +62,12 @@ class ExpenseListViewModelTest {
         observeCategoryTotals = ObserveCategoryTotalsUseCase(repository),
         observeBudgets = ObserveBudgetsUseCase(budgetRepository),
         observeSettings = ObserveSettingsUseCase(settingsRepository),
+        observeRate = ObserveExchangeRateUseCase(rateRepository),
+        refreshRates = RefreshExchangeRatesUseCase(
+            settings = settingsRepository,
+            rates = rateRepository,
+            source = rateSource
+        ),
         addExpenseUseCase = AddExpenseUseCase(repository),
         updateExpenseUseCase = UpdateExpenseUseCase(repository),
         deleteExpenseUseCase = DeleteExpenseUseCase(repository),
@@ -871,9 +884,27 @@ class ExpenseListViewModelTest {
         settingsRepository.setCurrency(Currency.USD)
         advanceUntilIdle()
 
+        // No rate has been fetched yet, so the amount stays in pounds rather than
+        // wearing a currency it was never converted into.
+        val withoutRate = viewModel.uiState.value
+        assertEquals("USD", withoutRate.currencyCode)
+        assertEquals("125.00 EGP", withoutRate.summaryTotalFormatted)
+        assertEquals(false, withoutRate.rate?.hasRate)
+
+        rateRepository.store(
+            ExchangeRate(
+                code = "USD",
+                perEgp = 0.02,
+                providerUpdatedAtMillis = 1_788_134_551_000L,
+                fetchedAtMillis = 1_788_134_551_000L
+            )
+        )
+        advanceUntilIdle()
+
         val state = viewModel.uiState.value
-        assertEquals("USD", state.currencyCode)
-        assertEquals("125.00 USD", state.summaryTotalFormatted)
+        assertEquals("2.50 USD", state.summaryTotalFormatted)
+        assertEquals("0.0200", state.rate?.perEgp)
+        assertEquals(true, state.rate?.hasRate)
         collector.cancel()
     }
 

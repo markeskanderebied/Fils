@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.markeskanderebied.fils.data.local.BudgetAlertDao
 import com.markeskanderebied.fils.data.local.BudgetDao
 import com.markeskanderebied.fils.data.local.DemoExpenses
+import com.markeskanderebied.fils.data.local.ExchangeRateDao
 import com.markeskanderebied.fils.data.local.ExpenseDao
 import com.markeskanderebied.fils.data.local.FilsDatabase
 import dagger.Module
@@ -28,7 +29,8 @@ object DatabaseModule {
             .addMigrations(
                 FilsDatabase.MIGRATION_1_2,
                 FilsDatabase.MIGRATION_2_3,
-                FilsDatabase.MIGRATION_3_4
+                FilsDatabase.MIGRATION_3_4,
+                FilsDatabase.MIGRATION_4_5
             )
             .build()
 
@@ -40,6 +42,9 @@ object DatabaseModule {
 
     @Provides
     fun provideBudgetAlertDao(database: FilsDatabase): BudgetAlertDao = database.budgetAlertDao()
+
+    @Provides
+    fun provideExchangeRateDao(database: FilsDatabase): ExchangeRateDao = database.exchangeRateDao()
 }
 
 /**

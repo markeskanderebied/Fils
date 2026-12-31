@@ -225,7 +225,8 @@ fun ExpenseListScreen(
                     expenseCount = state.summaryExpenseCount,
                     budget = state.budget,
                     canSetBudget = state.canSetBudget,
-                    onSetBudget = { showBudgetDialog = true }
+                    onSetBudget = { showBudgetDialog = true },
+                    rate = state.rate
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
@@ -500,7 +501,8 @@ private fun MonthSummaryCard(
     expenseCount: Int,
     budget: BudgetUiState?,
     canSetBudget: Boolean,
-    onSetBudget: () -> Unit
+    onSetBudget: () -> Unit,
+    rate: RateUiState? = null
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -527,6 +529,17 @@ private fun MonthSummaryCard(
                         ),
                         style = MaterialTheme.typography.bodySmall
                     )
+                    if (rate != null) {
+                        Text(
+                            text = if (rate.hasRate) {
+                                stringResource(R.string.rate_line, rate.perEgp, rate.code, rate.date)
+                            } else {
+                                stringResource(R.string.rate_missing)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 if (canSetBudget) {
                     TextButton(onClick = onSetBudget) {

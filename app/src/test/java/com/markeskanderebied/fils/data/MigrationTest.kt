@@ -70,7 +70,8 @@ class MigrationTest {
             .addMigrations(
                 FilsDatabase.MIGRATION_1_2,
                 FilsDatabase.MIGRATION_2_3,
-                FilsDatabase.MIGRATION_3_4
+                FilsDatabase.MIGRATION_3_4,
+                FilsDatabase.MIGRATION_4_5
             )
             .build()
         try {
@@ -110,7 +111,8 @@ class MigrationTest {
             .addMigrations(
                 FilsDatabase.MIGRATION_1_2,
                 FilsDatabase.MIGRATION_2_3,
-                FilsDatabase.MIGRATION_3_4
+                FilsDatabase.MIGRATION_3_4,
+                FilsDatabase.MIGRATION_4_5
             )
             .build()
         try {
@@ -146,7 +148,8 @@ class MigrationTest {
             .addMigrations(
                 FilsDatabase.MIGRATION_1_2,
                 FilsDatabase.MIGRATION_2_3,
-                FilsDatabase.MIGRATION_3_4
+                FilsDatabase.MIGRATION_3_4,
+                FilsDatabase.MIGRATION_4_5
             )
             .build()
         try {
@@ -156,6 +159,39 @@ class MigrationTest {
 
             database.expenseDao().setRepeating(expenses.single().id, true)
             assertEquals(1, database.expenseDao().recurring().size)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun `upgrading from 4 to 5 keeps every expense and adds the rate cache`() = runTest {
+        writeVersionTwoDatabase()
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(databaseName), null).use { db ->
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `budget_alerts` (" +
+                    "`category` TEXT NOT NULL, " +
+                    "`monthStartMillis` INTEGER NOT NULL, " +
+                    "`alertedAtMillis` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`category`, `monthStartMillis`))"
+            )
+            db.execSQL(
+                "ALTER TABLE `expenses` ADD COLUMN `repeatMonthly` INTEGER NOT NULL DEFAULT 0"
+            )
+            db.version = 4
+        }
+
+        val database = Room.databaseBuilder(context, FilsDatabase::class.java, databaseName)
+            .addMigrations(
+                FilsDatabase.MIGRATION_1_2,
+                FilsDatabase.MIGRATION_2_3,
+                FilsDatabase.MIGRATION_3_4,
+                FilsDatabase.MIGRATION_4_5
+            )
+            .build()
+        try {
+            assertEquals(1, database.expenseDao().observeBetween(0L, Long.MAX_VALUE).first().size)
+            assertEquals(null, database.exchangeRateDao().find("USD"))
         } finally {
             database.close()
         }
