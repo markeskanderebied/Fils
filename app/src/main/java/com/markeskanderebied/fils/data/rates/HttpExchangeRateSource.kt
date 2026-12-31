@@ -11,15 +11,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Rates from open.er-api.com, which needs no key. EGP is the base because every expense
- * the app stores is in Egyptian pounds, so one request answers for every currency the
- * settings offer. Anything other than a clean 200 with a readable body throws: the
- * caller's job is to keep the cached rate, not to invent one.
+ * Rates from currency-api, which needs no key and dates every answer. Two hosts serve
+ * the same JSON, so one being unreachable is not the end of the rate: the primary is
+ * tried first and the mirror after it. Anything other than a clean 200 with a readable
+ * body throws, and the caller keeps the rate it already has.
  */
 class HttpExchangeRateSource @Inject constructor() : ExchangeRateSource {
 
     override suspend fun fetch(code: String): ExchangeRate = withContext(Dispatchers.IO) {
-        val connection = (URL(URL_TEMPLATE).openConnection() as HttpURLConnection).apply {
+        var lastFailure: IOException? = null
+        HOSTS.forEach { host ->
+            try {
+                return@withContext read(host, code)
+            } catch (failure: IOException) {
+                lastFailure = failure
+            }
+        }
+        throw lastFailure ?: IOException("No rate host answered")
+    }
+
+    private fun read(host: String, code: String): ExchangeRate {
+        val connection = (URL(host).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = TIMEOUT_MILLIS
             readTimeout = TIMEOUT_MILLIS
@@ -29,7 +41,7 @@ class HttpExchangeRateSource @Inject constructor() : ExchangeRateSource {
             val status = connection.responseCode
             if (status != HttpURLConnection.HTTP_OK) throw IOException("Rates answered $status")
             val body = connection.inputStream.bufferedReader().use { it.readText() }
-            ExchangeRateJson.parse(body, code, System.currentTimeMillis())
+            return ExchangeRateJson.parse(body, code, System.currentTimeMillis())
                 ?: throw IOException("Rates did not include $code")
         } finally {
             connection.disconnect()
@@ -37,7 +49,11 @@ class HttpExchangeRateSource @Inject constructor() : ExchangeRateSource {
     }
 
     private companion object {
-        const val URL_TEMPLATE = "https://open.er-api.com/v6/latest/EGP"
+        /** The provider's own host first, its mirror on jsDelivr second. */
+        val HOSTS = listOf(
+            "https://latest.currency-api.pages.dev/v1/currencies/egp.json",
+            "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/egp.json"
+        )
         const val TIMEOUT_MILLIS = 10_000
     }
 }

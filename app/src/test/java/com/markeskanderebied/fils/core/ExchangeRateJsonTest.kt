@@ -15,12 +15,8 @@ class ExchangeRateJsonTest {
 
     private val body = """
         {
-          "result": "success",
-          "provider": "https://www.exchangerate-api.com",
-          "time_last_update_unix": 1788134551,
-          "time_last_update_utc": "Mon, 31 Aug 2026 00:02:31 +0000",
-          "base_code": "EGP",
-          "rates": { "EGP": 1, "USD": 0.0209, "EUR": 0.0181 }
+          "date": "2026-12-31",
+          "egp": { "egp": 1, "usd": 0.018590052, "eur": 0.017492526 }
         }
     """.trimIndent()
 
@@ -29,28 +25,25 @@ class ExchangeRateJsonTest {
         val rate = ExchangeRateJson.parse(body, "USD", fetchedAtMillis = 42L)!!
 
         assertEquals("USD", rate.code)
-        assertEquals(0.0209, rate.perEgp, 0.00001)
-        assertEquals(1_788_134_551_000L, rate.providerUpdatedAtMillis)
+        assertEquals(0.018590052, rate.perEgp, 0.0000001)
+        // Midnight UTC on the day the provider named.
+        assertEquals(1_798_675_200_000L, rate.providerUpdatedAtMillis)
         assertEquals(42L, rate.fetchedAtMillis)
     }
 
     @Test
     fun `a currency the answer does not carry is not a rate`() {
-        assertNull(ExchangeRateJson.parse(body, "SAR", fetchedAtMillis = 42L))
+        assertNull(ExchangeRateJson.parse(body, "JPY", fetchedAtMillis = 42L))
     }
 
     @Test
-    fun `an error answer is not a rate`() {
-        assertNull(
-            ExchangeRateJson.parse("""{"result":"error","error-type":"unsupported-code"}""", "USD", 42L)
-        )
+    fun `an answer without a date is not a rate`() {
+        assertNull(ExchangeRateJson.parse("""{"egp":{"usd":0.0186}}""", "USD", 42L))
     }
 
     @Test
-    fun `an answer without a provider date is not a rate`() {
-        val noDate = """{"result":"success","rates":{"USD":0.0209}}"""
-
-        assertNull(ExchangeRateJson.parse(noDate, "USD", 42L))
+    fun `a date that is not a day is not a rate`() {
+        assertNull(ExchangeRateJson.parse("""{"date":"31/12/2026","egp":{"usd":0.0186}}""", "USD", 42L))
     }
 
     @Test
