@@ -102,6 +102,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 
 **A duplicate is the same expense, not the same text.** `ImportExpensesUseCase` compares a row to what is already stored on title, amount, category and day, ignoring the time of day, because a file written on another phone will not agree with this one to the millisecond. That makes importing the same file twice a no-op instead of a doubled month, and it still lets the same coffee on two different days count twice.
 
+**The widget is configurable, and it is somebody else's process.** Placing it opens a small screen that asks whether it should watch the whole month (the default) or one category; the choice is stored per widget id in the app's preferences, so two widgets can watch two categories. It redraws when the app writes, because `HomeWidgetRefresher` tells Glance to update every placed widget after a save, and it refreshes itself once a day through the app widget's own update period. It takes the exchange rate the same way the list does, so the home screen and the list never disagree about the number.
+
 **A rate is fetched once a day and never blocks the screen.** `RefreshExchangeRatesUseCase` asks currency-api for one pound in the currency on screen, at most once a day, and stores it in an `exchange_rates` row (database version 5). The line under the total shows the provider's own date for the rates, not the moment the app fetched them, because a rate that is three days old is a different fact from one that is three minutes old. A failed fetch is not an error the user has to clear: the cached rate stays and keeps its date, and with no rate at all the amounts stay in pounds rather than wearing a currency they were never converted into.
 
 **Why currency-api, and not the obvious three.** frankfurter.app cannot do it at all: its rates are the ECB reference set, which has no Egyptian pound. open.er-api.com looks right, is keyless and quotes EGP, but on 31 December 2026 its free endpoint was still serving rates dated 31 August 2026 with a next update of 1 September, so the honest label would have sat on top of a four-month-old number. currency-api is keyless, quotes EGP, dates every answer, and is served from two hosts, so the app reads `latest.currency-api.pages.dev` first and `cdn.jsdelivr.net/npm/@fawazahmed0/currency-api` as the mirror. A provider that goes stale is a worse failure than one that is down, so nothing else is kept as a fallback.
@@ -152,6 +154,8 @@ The dependency rule points inwards: `domain` knows nothing about Room, Compose o
 - `PeriodLabelsTest` - a window reads as two dates, a month reads as its name and year, and a window spanning two years carries the year
 - `RefreshExchangeRatesUseCaseTest` - pounds need no rate, a missing rate is fetched and stored, today's rate is not fetched again, yesterday's is, a failed fetch keeps the cached rate and its date, and a failed first fetch leaves nothing behind
 - `ExchangeRateJsonTest` - the provider's answer is read strictly: the rate and its own date, a currency the answer does not carry, an error answer, an answer with no date, and rubbish are all refused
+- `WidgetConfigTest` - a widget that was never set up watches the whole month, a choice belongs to its own widget id, and choosing the whole month again clears it
+- `WidgetSummaryTest` - the widget's total and top category, an empty month, the one sentence it reads out, a widget watching one category, and the rate applied the same way as the list
 - `ExchangeRateDaoTest` - the rate cache against real SQLite: nothing for a currency with no rate, both dates kept, and a newer rate replacing the older one
 - `PostRecurringExpensesUseCaseTest` - a repeat posts on its day and not before, only the newest occurrence stays marked, two missed months post both oldest first, the 31st lands on the last day of a short month, an ordinary expense is left alone, and stopping a repeat stops the posting
 - `CheckBudgetAlertsUseCaseTest` - a category over its budget speaks up once, a second expense in the same month is silent, the next month can speak again, spending under or exactly at the budget says nothing, two categories are two alerts, and without the permission nothing is posted or recorded until it is granted
@@ -183,6 +187,7 @@ The badge at the top is that workflow.
 - [x] One notification when a category goes over its budget
 - [x] Monthly repeats posted by WorkManager
 - [x] Daily exchange rates, cached, with the provider's date on screen
+- [x] A home-screen widget you can point at one category
 - [x] CSV export
 - [x] Export the whole history to a file, and import it back without duplicates
 - [x] Search the month

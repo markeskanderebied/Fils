@@ -130,6 +130,11 @@
     <string name="rate_line">1 EGP = %1$s %2$s · %3$s</string>
     <string name="rate_missing">No rate yet, amounts are in EGP</string>
 
+    <string name="widget_watching">This month in</string>
+    <string name="widget_config_title">Widget settings</string>
+    <string name="widget_config_body">Choose what this widget shows. The whole month is the default.</string>
+    <string name="widget_config_whole_month">The whole month</string>
+
     <!-- Categories -->
     <string name="category_food">Food</string>
     <string name="category_transport">Transport</string>

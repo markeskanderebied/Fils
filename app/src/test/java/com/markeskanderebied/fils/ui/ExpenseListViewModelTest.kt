@@ -6,6 +6,7 @@ import com.markeskanderebied.fils.domain.FakeBudgetNotifier
 import com.markeskanderebied.fils.domain.FakeBudgetRepository
 import com.markeskanderebied.fils.domain.FakeExchangeRateRepository
 import com.markeskanderebied.fils.domain.FakeExchangeRateSource
+import com.markeskanderebied.fils.domain.FakeHomeWidgetRefresher
 import com.markeskanderebied.fils.domain.FakeExpenseRepository
 import com.markeskanderebied.fils.domain.FakeSettingsRepository
 import com.markeskanderebied.fils.domain.model.Currency
@@ -76,6 +77,7 @@ class ExpenseListViewModelTest {
         buildMonthCsvUseCase = BuildMonthCsvUseCase(repository),
         exportAllExpenses = ExportAllExpensesUseCase(repository),
         importExpenses = ImportExpensesUseCase(repository),
+        homeWidget = FakeHomeWidgetRefresher(),
         checkBudgetAlerts = CheckBudgetAlertsUseCase(
             budgets = budgetRepository,
             expenses = repository,

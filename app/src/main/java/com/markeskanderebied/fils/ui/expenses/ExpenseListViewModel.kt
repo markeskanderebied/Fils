@@ -29,6 +29,7 @@ import com.markeskanderebied.fils.domain.usecase.ObserveCategoryTotalsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExchangeRateUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveExpensesUseCase
 import com.markeskanderebied.fils.domain.usecase.RefreshExchangeRatesUseCase
+import com.markeskanderebied.fils.domain.widgets.HomeWidgetRefresher
 import com.markeskanderebied.fils.domain.usecase.ObserveSettingsUseCase
 import com.markeskanderebied.fils.domain.usecase.ObserveMonthlyTotalUseCase
 import com.markeskanderebied.fils.domain.usecase.RestoreExpenseUseCase
@@ -148,6 +149,7 @@ class ExpenseListViewModel @Inject constructor(
     observeSettings: ObserveSettingsUseCase,
     observeRate: ObserveExchangeRateUseCase,
     private val refreshRates: RefreshExchangeRatesUseCase,
+    private val homeWidget: HomeWidgetRefresher,
     private val addExpenseUseCase: AddExpenseUseCase,
     private val updateExpenseUseCase: UpdateExpenseUseCase,
     private val deleteExpenseUseCase: DeleteExpenseUseCase,
@@ -487,6 +489,8 @@ class ExpenseListViewModel @Inject constructor(
      */
     private fun checkAlerts() {
         viewModelScope.launch {
+            // The home screen is another process: after a write it has to be told.
+            runCatching { homeWidget.refresh() }
             runCatching { checkBudgetAlerts() }.onSuccess { outcome ->
                 if (outcome == BudgetAlertOutcome.NEEDS_PERMISSION && !askedForNotifications) {
                     askedForNotifications = true

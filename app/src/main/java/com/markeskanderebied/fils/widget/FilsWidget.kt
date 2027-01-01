@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.markeskanderebied.fils.R
 import com.markeskanderebied.fils.core.labelRes
 import com.markeskanderebied.fils.domain.model.MonthBounds
+import com.markeskanderebied.fils.domain.model.Category
 import com.markeskanderebied.fils.domain.model.Settings
 import dagger.hilt.android.EntryPointAccessors
 
@@ -38,29 +39,39 @@ class FilsWidget : GlanceAppWidget() {
         val totalFlow = repository.observeTotal(range.startMillis, range.endMillisExclusive)
         val totalsFlow = repository.observeCategoryTotals(range.startMillis, range.endMillisExclusive)
         val settingsFlow = entryPoint.settingsRepository().settings
+        val rates = entryPoint.exchangeRateRepository()
+        // Which category this widget watches was chosen when it was placed.
+        val watched = WidgetConfig(context).category()
 
         provideContent {
             val totalMinor by totalFlow.collectAsState(initial = 0L)
             val totals by totalsFlow.collectAsState(initial = emptyList())
             val settings by settingsFlow.collectAsState(initial = Settings())
+            val rateFlow = rates.observe(settings.currency.code)
+            val rate by rateFlow.collectAsState(initial = null)
+            val perEgp = if (settings.currency.code == EGP) null else rate?.perEgp
             WidgetContent(
-                // The widget speaks in the currency the amounts are stored in: it has no
-                // rate of its own yet, and a pound total wearing a dollar sign would be
-                // worse than a pound total wearing a pound sign.
-                summary = WidgetSummary.of(totalMinor, totals, EGP)
+                summary = if (watched == null) {
+                    WidgetSummary.of(totalMinor, totals, settings.currency.code, perEgp)
+                } else {
+                    val spent = totals.firstOrNull { it.category == watched }?.totalMinor ?: 0L
+                    WidgetSummary.ofCategory(spent, watched, settings.currency.code, perEgp)
+                },
+                watched = watched
             )
         }
     }
 }
 
 @Composable
-private fun WidgetContent(summary: WidgetSummary) {
+private fun WidgetContent(summary: WidgetSummary, watched: Category? = null) {
     val context = LocalContext.current
-    val topCategoryName = summary.topCategory?.let { context.getString(it.labelRes()) }
-    val topLine = if (topCategoryName != null && summary.topAmountFormatted != null) {
-        context.getString(R.string.widget_top, topCategoryName, summary.topAmountFormatted)
-    } else {
-        null
+    val topCategoryName = (watched ?: summary.topCategory)?.let { context.getString(it.labelRes()) }
+    val topLine = when {
+        watched != null -> topCategoryName
+        topCategoryName != null && summary.topAmountFormatted != null ->
+            context.getString(R.string.widget_top, topCategoryName, summary.topAmountFormatted)
+        else -> null
     }
     val spoken = summary.spokenLabel(
         noTopTemplate = context.getString(R.string.widget_spoken),
@@ -76,7 +87,9 @@ private fun WidgetContent(summary: WidgetSummary) {
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
         Text(
-            text = context.getString(R.string.summary_spent_this_month),
+            text = context.getString(
+                if (watched == null) R.string.summary_spent_this_month else R.string.widget_watching
+            ),
             style = TextStyle(
                 color = ColorProvider(Color(0xFF9FD5C1)),
                 fontSize = 12.sp

@@ -62,4 +62,41 @@ class WidgetSummaryTest {
         assertEquals(Category.BILLS, summary.topCategory)
         assertEquals("245.00 EGP", summary.topAmountFormatted)
     }
+
+    @Test
+    fun `a widget watching one category shows that category`() {
+        val summary = WidgetSummary.ofCategory(
+            categoryTotalMinor = 15_000L,
+            category = Category.FOOD
+        )
+
+        assertEquals("150.00 EGP", summary.totalFormatted)
+        assertEquals(Category.FOOD, summary.watchedCategory)
+        assertNull(summary.topCategory)
+    }
+
+    @Test
+    fun `a rate converts the widget the way it converts the list`() {
+        val summary = WidgetSummary.of(
+            totalMinor = 100_000L,
+            totals = listOf(CategoryTotal(Category.FOOD, 100_000L)),
+            currencyCode = "USD",
+            perEgp = 0.02
+        )
+
+        assertEquals("20.00 USD", summary.totalFormatted)
+        assertEquals("20.00 USD", summary.topAmountFormatted)
+    }
+
+    @Test
+    fun `without a rate the widget stays in pounds`() {
+        val summary = WidgetSummary.ofCategory(
+            categoryTotalMinor = 100_000L,
+            category = Category.FOOD,
+            currencyCode = "USD",
+            perEgp = null
+        )
+
+        assertEquals("1,000.00 EGP", summary.totalFormatted)
+    }
 }

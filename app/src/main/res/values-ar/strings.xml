@@ -134,6 +134,11 @@
     <string name="rate_line">1 جنيه = %1$s %2$s · %3$s</string>
     <string name="rate_missing">لا يوجد سعر صرف بعد، المبالغ بالجنيه</string>
 
+    <string name="widget_watching">هذا الشهر في</string>
+    <string name="widget_config_title">إعدادات الودجت</string>
+    <string name="widget_config_body">اختر ما يعرضه هذا الودجت. الشهر كله هو الافتراضي.</string>
+    <string name="widget_config_whole_month">الشهر كله</string>
+
     <!-- Categories -->
     <string name="category_food">طعام</string>
     <string name="category_transport">مواصلات</string>
