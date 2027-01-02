@@ -8,7 +8,7 @@ Built as a portfolio project, one real change at a time, with every push built a
 
 ## Download
 
-The latest build is on the [releases page](https://github.com/markeskanderebied/Fils/releases/latest). Download `fils-1.0.0-debug.apk`, open it on the phone and allow installing from this source when Android asks.
+The latest build is on the [releases page](https://github.com/markeskanderebied/Fils/releases/latest). Download `fils-1.1.0-debug.apk`, open it on the phone and allow installing from this source when Android asks.
 
 It is the APK the CI run builds and tests, and it is **debug-signed**: that is what lets it install without a Play Store listing. Android shows the "unknown source" prompt once, and Play Protect may ask to scan it. It needs Android 7 or newer, and there is no account, no sign-up and nothing to configure before the list appears.
 
@@ -85,6 +85,35 @@ app/src/main/java/com/markeskanderebied/fils/
 ```
 
 The dependency rule points inwards: `domain` knows nothing about Room, Compose or Android. That is what makes the use cases and the view model testable on the JVM without a device.
+
+## Architecture
+
+Three layers, and the dependencies only ever point one way: `ui` knows `domain`, `domain` knows nothing but its own interfaces, and `data` implements those interfaces.
+
+```
+ui/          Compose screens, view models, theme, widget rendering
+domain/      models, use cases, repository interfaces, BudgetNotifier, HomeWidgetRefresher
+data/        Room entities and DAOs, repository implementations, HTTP rate source, notifications
+core/        formatters and parsers with no Android in them (money, CSV, dates, search patterns)
+```
+
+**One screen, one flow.** The list is the whole pattern in one place:
+
+1. Room holds the rows. `ExpenseDao` answers with `Flow`s, one query per question the screen asks: the filtered rows, their total, the per-category totals, the budgets.
+2. `ExpenseRepository` maps entities to domain models and hands the flows up. Nothing above it knows Room exists.
+3. `ExpenseListViewModel` combines the window, the filters, the currency and its rate into one `uiState`. Every value on screen is derived in that one place, so the card, the count, the chart and the rows cannot describe different data.
+4. A write goes back the other way: the screen calls a use case, the use case writes through the repository, and the same flows bring the result back to the screen. There is no manual refresh anywhere.
+
+The rest of the app follows the same shape: the widget reads the same repository flows and is told to redraw after a write, the recurring worker calls a use case through a Hilt entry point, and the budget alert runs after every write from the view model.
+
+**What I would do next**, in the order I would do it:
+
+- **Sync and a second device.** Everything is local by design, which is also the biggest limitation: two phones cannot share a budget. That means a server, conflict rules and a sync engine, which is a project of its own and the reason this one is honest about being offline-first.
+- **Multiple accounts or workspaces.** One person, one currency, one list. Everything downstream of `Settings` assumes that.
+- **More than one conversion source, and historical rates.** The app converts at today's rate with no history, so a past month is shown at today's price. Real reporting needs a rate per day, stored per day, and a second provider to compare against.
+- **A widget per category.** The choice is stored once for the app because Glance 1.1.1 does not expose a widget's own id; upgrading Glance or moving to a `stateDefinition` would let each placed widget differ.
+- **Import that knows what a duplicate is.** Rows are matched on title, amount, category and day, which is a heuristic. A stable id in the CSV would make it exact.
+- **Scale.** A month at a time keeps the queries small; a year view or a full-history search would need paging.
 
 ## Design notes
 
